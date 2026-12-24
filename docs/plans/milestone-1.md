@@ -1,6 +1,6 @@
 # Milestone 1: review, questions and plan
 
-Status: waiting for Deependra's approval. No milestone 1 code has been written.
+Status: approved by Deependra on December 24, 2026, with every recommendation except the audience, which is everyone.
 Updated December 24, 2026: question 2 is answered, and question 1 now points to the [storage proposal](../proposals/storage-model.md).
 Sources: [overview.md](../overview.md) and [handoff.md](../handoff.md). Outside sources were checked on December 24, 2026.
 

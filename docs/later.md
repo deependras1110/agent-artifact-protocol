@@ -1,0 +1,34 @@
+# Later
+
+Good ideas that version one does not need. Nothing here is promised.
+
+## Storage
+- Changing several records as one step
+- Files and images
+- Record history and undo
+- Counting records without reading them
+- Language-aware sorting
+- A list of changes since a point in time, for offline use
+- Live play and typing together
+
+## People and permissions
+- Moving an artifact and its people to another runtime
+- A step where people claim their old account after a move
+- Inviting someone who has never signed in, for example by email
+- More than one owner, and transferring ownership
+- Groups and per-field permissions
+- Erasing one person's data on request
+- Marking records that an AI wrote on someone's behalf
+
+## Artifacts
+- Deleting an artifact and all its data
+- Network access to declared addresses
+- Outside services that need keys, with the runtime holding the keys
+- Signed proof of which AI made an artifact (C2PA)
+- Icons and other web app manifest fields
+
+## Project
+- An SDK and an MCP server
+- A second database for the reference runtime
+- Showing an artifact inside an MCP Apps host
+- Measuring whether an AI can port an app just as well without the standard

@@ -1,6 +1,6 @@
 # Storage model: design proposal
 
-Status: proposed on December 24, 2026. Waiting for Deependra's decision. This is a design, not milestone 1 code.
+Status: approved by Deependra on December 24, 2026, including all three recommended decisions. The spec is now the source for exact rules.
 
 ## The proposal in short
 
