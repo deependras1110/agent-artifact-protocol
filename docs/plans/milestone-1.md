@@ -1,6 +1,7 @@
 # Milestone 1: review, questions and plan
 
 Status: waiting for Deependra's approval. No milestone 1 code has been written.
+Updated December 24, 2026: question 2 is answered, and question 1 now points to the [storage proposal](../proposals/storage-model.md).
 Sources: [overview.md](../overview.md) and [handoff.md](../handoff.md). Outside sources were checked on December 24, 2026.
 
 ## 1. The project in under 10 lines
@@ -49,7 +50,7 @@ Sources: [overview.md](../overview.md) and [handoff.md](../handoff.md). Outside 
 
 **M. Storage behavior is undefined where databases differ.** Examples are sort order for text, missing values, large numbers, and paging while records change. The same page would behave differently on SQLite and MongoDB. The spec must define each one.
 
-**N. Changing a collection's fields is not covered.** If ChatGPT adds a required field, are the old records invalid? Proposed rule: old records stay readable, and an update that breaks them is refused.
+**N. Changing a collection's fields is not covered.** If ChatGPT adds a required field, are the old records invalid? The storage proposal refuses any code change that would make stored records invalid.
 
 **O. Some failure cases are undefined.** Should a delete based on an old version be rejected? I propose yes. What does a rejected update return to someone who may not read the record? I propose that permission is checked first, so nothing leaks.
 
@@ -74,13 +75,18 @@ Sources: [overview.md](../overview.md) and [handoff.md](../handoff.md). Outside 
 Each has a recommended answer. "Yes to all" is enough if you agree.
 
 **1. Storage model: is it approved?**
-Recommended: yes. JSON records in named collections with the six calls, and comments as ordinary records. I would add that delete also names a version, that field types use a small part of JSON Schema, and that sorting and paging are defined exactly.
+Open. Deependra asked for a full design first. See the [storage proposal](../proposals/storage-model.md).
 
 **2. Who is version one for?**
-Recommended: companies and developers building their own artifact tools. In practice, the spec is written for people implementing a runtime.
+Answered on December 24, 2026: everyone, not only companies and developers building their own artifact tools.
+I read this as who the standard must work for, not as more features in milestone 1. It changes the plan in these ways:
+- The examples cover a static document, a personal tracker, a turn-based game and a poll, as well as the project update page.
+- Safe defaults and clear errors become requirements, because many owners will never read the rules.
+- One person on one laptop is a valid runtime. It can use a single local account, with no sign-in provider. OpenID Connect applies once other people sign in.
+- Later work for AI tools and people who don't code, such as the SDK and MCP server, stays outside milestone 1.
 
 **3. Can people always export their data from a restricted artifact?**
-Recommended: yes, with "their data" defined. Anyone signed in can export the records they wrote, even after losing access, for as long as the artifact exists. The owner can export everything: code, all records and access rules. A restriction can block copying the code or exporting other people's records, but not those two rights.
+Recommended: yes, with "their data" defined. Anyone signed in can export the records they wrote, even after losing access, for as long as the artifact exists. The owner can export everything: code, all records and access rules. Whether that includes author-only records is decision 2 in the storage proposal. A restriction can block copying the code or exporting other people's records, but not those two rights.
 Consequence: this is a "must", so a company that forbids any export could not claim to conform.
 
 **4. Which license?**
@@ -139,8 +145,8 @@ These assume the recommended answers. They are not final.
         "required": ["text"]
       },
       "access": {
-        "read": "viewer",
-        "create": "contributor",
+        "read": ["viewer"],
+        "create": ["contributor"],
         "update": ["author"],
         "delete": ["author", "owner"]
       }
@@ -155,8 +161,8 @@ These assume the recommended answers. They are not final.
         "required": ["updateId", "text"]
       },
       "access": {
-        "read": "viewer",
-        "create": "contributor",
+        "read": ["viewer"],
+        "create": ["contributor"],
         "update": ["author"],
         "delete": ["author", "owner"]
       }
@@ -171,12 +177,12 @@ These assume the recommended answers. They are not final.
 | Removed `needs` | Collections already show that storage is used. An optional `requires` list covers features the artifact cannot run without, such as `storage.watch` (S) |
 | `title` became `name` | Matches the web app manifest (T) |
 | `fields` became `schema` | JSON Schema already covers types, required fields and limits, so we don't invent a format |
-| Access rules grouped under `access` | Keeps rules apart from data structure, and lets `delete` allow both author and owner (J) |
+| Access rules grouped under `access` | Keeps rules apart from data structure, and lets each action allow more than one group, such as author and owner for `delete` (J) |
 | `madeBy` became a list | The demo has Claude build and ChatGPT add to the same artifact |
 
 A static document needs only `aap`, `id`, `name`, `version` and `entry`.
 
-The stored record keeps its draft shape. The spec would define what each field means. `author` never changes, and `updatedBy` records who made the last edit.
+The stored record keeps its draft shape, with globally unique IDs. The storage proposal defines how it behaves. `author` never changes, and `updatedBy` records who made the last edit.
 
 ## 5. Choices that affect moving users later
 
@@ -205,7 +211,7 @@ agent-artifact-protocol/
   docs/
     overview.md  handoff.md
     decisions/              one file per design decision
-    plans/
+    plans/  proposals/
     later.md
   LICENSE
 ```
@@ -220,7 +226,7 @@ Each step ends with passing tests and a local commit.
 
 1. **Set up.** Repo tooling, license, `later.md`, and decision records for your answers.
 2. **Description file.** Spec text, JSON Schema, valid and invalid examples, and a test that checks every example.
-3. **Interface.** Spec text and types for storage, identity, permissions, export and errors, split into the artifact surface and the owner surface.
+3. **Interface.** Storage follows the approved proposal. Spec text and types for storage, identity, permissions, export and errors, split into the artifact surface and the owner surface.
 4. **Conformance tests.** Written from the spec before the runtime exists, and run through JSON-RPC messages. Tests act as several people, including one with no access.
 5. **SQLite runtime.** Built one part at a time: records and versions, then permissions, sign-in tokens, sharing and export.
 6. **Test the tests.** Break the runtime on purpose, for example by accepting an old version or trusting a supplied author, and confirm that the tests fail each time.
@@ -230,4 +236,4 @@ Each step ends with passing tests and a local commit.
 
 **What it will not prove:** isolation in a real browser, a live sign-in provider (tests would use a local stand-in that issues real signed tokens), a second database, or a runtime written by someone else. The last is the strongest test of a standard.
 
-**Going to `later.md`:** moving users, records only their author can read, network exceptions, outside services that need keys, file uploads, real-time play, more than one owner, ownership transfer, record history, and signed provenance.
+**Going to `later.md`:** moving users, changing several records as one step, network exceptions, outside services that need keys, file uploads, real-time play, more than one owner, ownership transfer, record history, and signed provenance.
