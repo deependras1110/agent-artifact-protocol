@@ -11,7 +11,7 @@ Status: version 0.1, a draft. Nothing is stable or published yet.
 | [packages/interface](packages/interface/src/index.ts) | The messages as TypeScript types |
 | [packages/conformance](packages/conformance/README.md) | Tests for any runtime, in any language |
 | [packages/runtime-sqlite](packages/runtime-sqlite/src/runtime.ts) | The reference runtime. It has no screen |
-| [docs](docs) | Overview, handoff, decisions, plans and ideas for later |
+| [docs](docs) | Overview, decisions, plans and ideas for later |
 
 ## Run it
 

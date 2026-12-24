@@ -101,5 +101,3 @@ An artifact saves JSON records in named collections, such as `updates` and `comm
 - **Storage model:** does the proposal above hold up in the project update page test?
 - **User IDs:** when an artifact moves, how does the new runtime know which of its users is which?
 - **Governance:** when should it move to a neutral foundation?
-
-Decisions, research and build order: Development handoff

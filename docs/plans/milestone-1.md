@@ -2,7 +2,7 @@
 
 Status: approved by Deependra on December 24, 2026, with every recommendation except the audience, which is everyone.
 Updated December 24, 2026: question 2 is answered, and question 1 now points to the [storage proposal](../proposals/storage-model.md).
-Sources: [overview.md](../overview.md) and [handoff.md](../handoff.md). Outside sources were checked on December 24, 2026.
+Sources: [overview.md](../overview.md) and private planning notes, called "the handoff" below. Outside sources were checked on December 24, 2026.
 
 ## 1. The project in under 10 lines
 
@@ -209,7 +209,7 @@ agent-artifact-protocol/
     runtime-sqlite/         the reference runtime
   scripts/                  check that every "must" has a test or a reason
   docs/
-    overview.md  handoff.md
+    overview.md
     decisions/              one file per design decision
     plans/  proposals/
     later.md
