@@ -1,0 +1,87 @@
+{
+  "aap": "0.1",
+  "id": "project-updates",
+  "name": "Project updates",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "description": "A page where a team posts project updates and discusses them.",
+  "madeBy": [
+    {
+      "type": "agent",
+      "name": "Claude"
+    }
+  ],
+  "collections": {
+    "updates": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "on-track",
+              "at-risk",
+              "off-track"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "access": {
+        "read": [
+          "viewer"
+        ],
+        "create": [
+          "contributor"
+        ],
+        "update": [
+          "author"
+        ],
+        "delete": [
+          "author",
+          "owner"
+        ]
+      }
+    },
+    "comments": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "updateId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "updateId",
+          "text"
+        ]
+      },
+      "access": {
+        "read": [
+          "viewer"
+        ],
+        "create": [
+          "contributor"
+        ],
+        "update": [
+          "author"
+        ],
+        "delete": [
+          "author",
+          "owner"
+        ]
+      }
+    }
+  }
+}

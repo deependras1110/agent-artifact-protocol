@@ -11,11 +11,13 @@ export interface Test {
   /** Run only if the runtime offers this feature, or only if it does not. */
   onlyWith?: string;
   onlyWithout?: string;
+  /** Run only if the runtime shows artifacts, and a browser was given. */
+  needsBrowser?: boolean;
   run: (h: Harness) => Promise<void>;
 }
 
 export const tests: Test[] = [];
-export function test(name: string, covers: string[], run: Test["run"], options: Pick<Test, "onlyWith" | "onlyWithout"> = {}) {
+export function test(name: string, covers: string[], run: Test["run"], options: Pick<Test, "onlyWith" | "onlyWithout" | "needsBrowser"> = {}) {
   tests.push({ name, covers, run, ...options });
 }
 

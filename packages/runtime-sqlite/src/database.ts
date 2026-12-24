@@ -119,6 +119,10 @@ export class Database {
     const row = this.#get("SELECT id, owner, revision, public, description FROM artifacts WHERE id = ?", id);
     return row && { ...row, public: row.public === 1, description: JSON.parse(row.description) };
   }
+  artifactsOf(person: string): Artifact[] {
+    const ids = this.#all("SELECT id FROM artifacts WHERE owner = ? UNION SELECT artifact FROM members WHERE person = ? AND role IS NOT NULL", person, person);
+    return ids.map(({ id }) => this.artifact(id)!);
+  }
   files(id: string): ArtifactFile[] {
     return JSON.parse(this.#get("SELECT files FROM artifacts WHERE id = ?", id).files);
   }

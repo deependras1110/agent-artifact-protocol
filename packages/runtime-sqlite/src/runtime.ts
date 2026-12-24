@@ -1,7 +1,7 @@
 // The reference runtime: sessions, permission checks and every method in the spec.
 import { createHash, randomUUID } from "node:crypto";
 import {
-  AAP_VERSION, type ArtifactMethods, type ChangedNotification, type Collection, type Export, type JsonObject, type ListParams, type LoosenedAccess,
+  AAP_VERSION, type ArtifactFile, type ArtifactMethods, type ChangedNotification, type Collection, type Export, type JsonObject, type ListParams, type LoosenedAccess,
   type OwnerMethods, type Problem, type Response, type Role, type StoredRecord,
 } from "@aap/interface";
 import { allows, loosened, own, sameChanges } from "./access.ts";
@@ -71,9 +71,12 @@ export class Runtime {
 
   // ---- Sessions ----
 
-  /** Signs in with an OpenID Connect ID token, and opens a session on the owner surface. */
-  async signIn(token: string): Promise<string> {
-    const { issuer, subject, name } = await this.#signIn.check(token);
+  /**
+   * Signs in with an OpenID Connect ID token, and opens a session on the owner surface.
+   * Some providers leave `name` out of the ID token. The caller can then pass the `name` claim from the UserInfo endpoint.
+   */
+  async signIn(token: string, userInfoName?: string): Promise<string> {
+    const { issuer, subject, name } = await this.#signIn.check(token, userInfoName);
     return this.#db.transaction(() => {
       const person = this.#db.personBySignIn(issuer, subject)?.id ?? `user_${randomUUID()}`;
       this.#db.savePerson({ id: person, name, issuer, subject });
@@ -97,6 +100,37 @@ export class Runtime {
     const person = from?.person ?? null;
     this.#access(person, artifact);
     return this.#addSession({ person, artifact });
+  }
+
+  /** For showing an artifact: its name and first file, and the person's role. Checks access, like every call. */
+  opened(session: string): { name: string; entry: string; role: Role } {
+    const { artifact, role } = this.#visit(this.#artifactSession(session));
+    return { name: artifact.description.name, entry: artifact.description.entry, role };
+  }
+
+  /** One file of an artifact that is open. Checks access, like every call. */
+  file(session: string, path: string): ArtifactFile | undefined {
+    const { artifact } = this.#visit(this.#artifactSession(session));
+    return this.#db.files(artifact.id).find((file) => file.path === path);
+  }
+
+  /** The artifacts that a person owns or has a role in. Not part of the spec. */
+  installed(session: string): { artifact: string; name: string; role: Role }[] {
+    const person = this.personOf(session);
+    return this.#db.artifactsOf(person).map((artifact) => ({ artifact: artifact.id, name: artifact.description.name, role: this.#roleOf(person, artifact)! }));
+  }
+
+  /** The person's user ID, so that they can give it to someone who wants to share with them. */
+  personOf(session: string): string {
+    const person = this.#sessions.get(session)?.person;
+    if (!person) throw new AapError("not_signed_in", "The session has ended.");
+    return person;
+  }
+
+  #artifactSession(id: string): Session {
+    const session = this.#sessions.get(id);
+    if (session?.artifact === undefined) throw new AapError("not_signed_in", "The session has ended.");
+    return session;
   }
 
   endSession(session: string) {

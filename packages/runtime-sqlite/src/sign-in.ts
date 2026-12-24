@@ -19,7 +19,7 @@ export class SignIn {
   }
 
   /** Returns who the token is about. Throws if anything about it is wrong. */
-  async check(token: string): Promise<{ issuer: string; subject: string; name: string }> {
+  async check(token: string, userInfoName?: string): Promise<{ issuer: string; subject: string; name: string }> {
     const issuer = decodeJwt(token).iss ?? "";
     const trusted = this.#issuers.get(issuer);
     if (!trusted) throw new Error("The token is from an unknown issuer");
@@ -31,7 +31,8 @@ export class SignIn {
       clockTolerance: 60,
     });
     if (typeof payload.sub !== "string" || !payload.sub) throw new Error("The token has no subject");
-    const name = typeof payload["name"] === "string" ? payload["name"].trim().slice(0, 200) : "";
+    const claim = payload["name"] ?? userInfoName;
+    const name = typeof claim === "string" ? claim.trim().slice(0, 200) : "";
     // Some providers put the email address in the name.
     const usable = name && name !== payload["email"];
     return { issuer, subject: payload.sub, name: usable ? name : "Unnamed person" };

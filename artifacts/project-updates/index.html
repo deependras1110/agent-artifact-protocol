@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Project updates</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<main>
+  <h1>Project updates</h1>
+  <p id="notice" role="status"></p>
+  <form id="post" hidden>
+    <label for="text">What changed?</label>
+    <textarea id="text" name="text" rows="3" maxlength="5000" required></textarea>
+    <div class="row">
+      <label>Status
+        <select name="status">
+          <option value="on-track">On track</option>
+          <option value="at-risk">At risk</option>
+          <option value="off-track">Off track</option>
+        </select>
+      </label>
+      <button>Post update</button>
+    </div>
+  </form>
+  <section id="updates" aria-label="Updates"></section>
+  <button id="more" hidden>Show older updates</button>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

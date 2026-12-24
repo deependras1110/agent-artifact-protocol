@@ -339,9 +339,31 @@ An export does not keep retry keys.
 
 ## 9. Isolation
 
-Artifact code runs in a place that the runtime controls, such as a sandboxed frame.
+These rules are for runtimes that show artifacts. Artifact code runs in a place that the runtime controls, such as a sandboxed frame.
 
-- **SEC-1** A runtime MUST isolate artifacts from each other and from itself. Artifact code can reach the runtime only through its session. _(Not testable yet: the reference runtime does not display artifacts. Test this when one does.)_
-- **SEC-2** A runtime MUST block artifact code from all other network access. _(Not testable yet: same reason.)_
+- **SEC-1** A runtime MUST isolate artifacts from each other and from itself. Artifact code can reach the runtime only through its session.
+- **SEC-2** A runtime MUST block artifact code from all other network access. This includes requests, going to another address, opening windows, WebRTC, and connections that a browser opens early.
+- **SEC-3** A runtime MUST NOT run an artifact's code anywhere that lacks this protection, such as when someone opens a file's address directly.
 
 Without SEC-2, an artifact could send every record that it can read to someone else.
+
+Browsers differ. A sandboxed frame with a Content-Security-Policy is not enough for SEC-2: it does not stop WebRTC, and a browser may connect to an address before it refuses to go there. The [Connection-Allowlist](https://wicg.github.io/connection-allowlists/) header closes these gaps in browsers that have it. In any other browser, a runtime SHOULD warn people before they use an artifact.
+
+## 10. Artifacts in a browser
+
+These rules are for runtimes that show HTML artifacts. They let the same page work in every such runtime.
+
+The artifact's `entry` runs in a frame. It sends each message to the window around it, and receives answers and notifications as message events from that window:
+
+```js
+addEventListener("message", (event) => {
+  if (event.source === window.parent) console.log(event.data.result);
+});
+window.parent.postMessage({ jsonrpc: "2.0", id: 1, method: "identity/me" }, "*");
+```
+
+- **WEB-1** The runtime MUST accept messages in this way as soon as the artifact's code runs, and send answers and notifications back as objects, not text.
+- **WEB-2** The runtime MUST let an artifact use inline scripts and styles, and load its own scripts, styles and images by relative path.
+- **WEB-3** The runtime MUST ignore messages from any other window, including frames inside the artifact.
+
+An artifact has no cookies or browser storage, and cannot open windows or dialogs. It should not rely on them.

@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+body { margin: 0; }
+main, #panel { max-width: 44rem; margin: 0 auto; padding: 1rem; }
+header { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; padding: .5rem 1rem; border-bottom: 1px solid #8886; }
+.open { display: flex; flex-direction: column; height: 100dvh; }
+iframe { flex: 1; border: 0; width: 100%; min-height: 0; background: Canvas; }
+#panel { overflow: auto; width: 100%; box-sizing: border-box; }
+.list { padding: 0; list-style: none; }
+code { overflow-wrap: anywhere; }
+small { opacity: .75; }
+.danger { color: light-dark(#a00, #f99); }

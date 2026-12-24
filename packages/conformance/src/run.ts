@@ -1,3 +1,4 @@
+import { chromium } from "playwright-core";
 import { Harness } from "./harness.ts";
 import { describe, FILES, person, tests } from "./kit.ts";
 
@@ -9,7 +10,7 @@ export interface Report {
 
 const TIME_LIMIT = 60_000;
 
-export async function run(command: string[], options: { only?: string[]; stopAtFirst?: boolean; log?: (line: string) => void } = {}): Promise<Report> {
+export async function run(command: string[], options: { only?: string[]; stopAtFirst?: boolean; browser?: string; log?: (line: string) => void } = {}): Promise<Report> {
   const log = options.log ?? (() => {});
   const report: Report = { passed: 0, failed: [], skipped: [] };
   const h = new Harness(command);
@@ -26,12 +27,20 @@ export async function run(command: string[], options: { only?: string[]; stopAtF
       return report;
     }
 
+    if (options.browser) {
+      h.browser = await chromium.launch({ executablePath: options.browser, args: ["--no-proxy-server", "--host-resolver-rules=MAP *.outsider.example 127.0.0.1"] });
+    }
     for (const test of tests) {
       if (options.only && !test.covers.some((id) => options.only!.includes(id))) continue;
       if ((test.onlyWith && !features.includes(test.onlyWith)) || (test.onlyWithout && features.includes(test.onlyWithout))) {
         const why = test.onlyWith ? `the runtime does not offer ${test.onlyWith}` : `the runtime offers ${test.onlyWithout}`;
         report.skipped.push({ name: test.name, why });
         log(`skip  ${test.name} (${why})`);
+        continue;
+      }
+      if (test.needsBrowser && !h.browser) {
+        report.skipped.push({ name: test.name, why: "no browser was given" });
+        log(`skip  ${test.name} (no browser was given)`);
         continue;
       }
       let timer: NodeJS.Timeout | undefined;
@@ -50,6 +59,7 @@ export async function run(command: string[], options: { only?: string[]; stopAtF
       }
     }
   } finally {
+    await h.browser?.close();
     h.close();
   }
   return report;

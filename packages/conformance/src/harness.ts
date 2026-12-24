@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { type CryptoKey, exportJWK, generateKeyPair, SignJWT } from "jose";
 import type { ErrorCode, ErrorData, MethodName, Methods } from "@aap/interface";
 import { ERROR_CODES } from "@aap/interface";
+import type { Browser } from "playwright-core";
 
 export class CallError extends Error {
   readonly data: ErrorData;
@@ -20,6 +21,8 @@ export const ISSUERS = ["https://one.example", "https://two.example"] as const;
 type Pending = { resolve: (value: any) => void; reject: (error: Error) => void };
 
 export class Harness {
+  /** For runtimes with a screen. */
+  browser?: Browser;
   #child: ChildProcess;
   #pending = new Map<string, Pending>();
   #next = 1;
@@ -114,6 +117,11 @@ export class Harness {
     const opened = (await this.#control("open", { session, artifact })).session;
     this.#artifactSessions.add(opened);
     return opened;
+  }
+
+  /** Returns a URL that shows the artifact as this person. Only runtimes with a screen have this. */
+  async show(session: string | null, artifact: string): Promise<string> {
+    return (await this.#control("show", { session, artifact })).url;
   }
 
   /** Sends any message and returns the raw JSON-RPC response. */
