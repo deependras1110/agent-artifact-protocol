@@ -115,3 +115,36 @@ test("IDs are valid UUIDs and sort in the order they were made", () => {
   assert.deepEqual([...made].sort(), made);
   assert.ok(Math.abs(parseInt(made[0]!.replaceAll("-", "").slice(0, 12), 16) - Date.now()) < 5000);
 });
+
+test("an update that waits for the owner is checked again when they approve it", () => {
+  const runtime = new Runtime({ localAccount: "Ann" });
+  const ann = runtime.signInLocally();
+  const { artifact } = call(runtime, ann, "artifacts/install", { description, files });
+  const next = (change: (d: any) => void) => {
+    const copy = structuredClone(description) as any;
+    change(copy);
+    return { artifact, baseRevision: 1, description: copy, files };
+  };
+  const name = Object.keys(description.collections!)[0]!;
+  const looser = next((d) => (d.collections[name].access.delete = ["viewer"]));
+  assert.throws(() => runtime.propose(ann, { ...looser, baseRevision: 9 }), { message: /changed since/ });
+  runtime.propose(ann, looser);
+  const { id, changes } = runtime.proposed(ann, artifact)!;
+  assert.deepEqual(changes, [{ collection: name, action: "delete", groups: ["viewer"] }]);
+  assert.equal(runtime.decide(ann, artifact, "another", true), false);
+
+  // A record that the new version cannot hold.
+  runtime.propose(ann, next((d) => Object.assign(d.collections[name], { schema: { type: "object", properties: {} }, access: looser.description.collections[name].access })));
+  const opened = runtime.open(ann, artifact);
+  call(runtime, opened, "storage/create", { collection: name, data: { n: 1 } });
+  assert.throws(() => runtime.decide(ann, artifact, runtime.proposed(ann, artifact)!.id, true), { message: /does not fit/ });
+  assert.equal(call(runtime, ann, "artifacts/get", { artifact }).revision, 1);
+  assert.equal(runtime.decide(ann, artifact, id, true), false, "replaced by the newer one");
+
+  // Any other update makes it out of date.
+  call(runtime, ann, "artifacts/update", { artifact, baseRevision: 1, description, files });
+  assert.equal(runtime.proposed(ann, artifact), undefined);
+  runtime.propose(ann, { ...looser, baseRevision: 2 });
+  call(runtime, ann, "artifacts/delete", { artifact, baseRevision: 2 });
+  runtime.close();
+});

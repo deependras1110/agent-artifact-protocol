@@ -88,9 +88,12 @@ export class Runtime {
   signInLocally(): string {
     const name = this.#options.localAccount;
     if (!name) throw new Error("This runtime has no local account");
-    const person = this.#db.localPerson()?.id ?? `user_${randomUUID()}`;
-    this.#db.savePerson({ id: person, name, issuer: null, subject: null });
-    return this.#addSession({ person });
+    // One step, so that two processes that start together do not make two people.
+    return this.#db.transaction(() => {
+      const person = this.#db.localPerson()?.id ?? `user_${randomUUID()}`;
+      this.#db.savePerson({ id: person, name, issuer: null, subject: null });
+      return this.#addSession({ person });
+    });
   }
 
   /** Opens an artifact: a session on the artifact surface for the same person, or for nobody if `session` is null. */
@@ -125,6 +128,45 @@ export class Runtime {
     const person = this.#sessions.get(session)?.person;
     if (!person) throw new AapError("not_signed_in", "The session has ended.");
     return person;
+  }
+
+  // ---- Changes that wait for the owner. Not part of the spec ----
+
+  /**
+   * Keeps an update that was refused with `approval_required`, so that the owner can read what gets looser and decide.
+   * Only the newest one is kept. A tool that code or an AI controls can call this, because it changes nothing by itself.
+   */
+  propose(session: string, { artifact: artifactId, baseRevision, description, files }: OwnerMethods["artifacts/update"]["params"]) {
+    const person = this.personOf(session);
+    this.#db.transaction(() => {
+      const artifact = this.#owned(person, artifactId);
+      this.#sameRevision(artifact, baseRevision);
+      this.#db.saveProposal(artifact.id, { id: randomUUID(), description, files });
+    });
+  }
+
+  /** The update that waits for the owner, and what it makes looser. */
+  proposed(session: string, artifactId: string): { id: string; name: string; changes: LoosenedAccess[] } | undefined {
+    const artifact = this.#owned(this.personOf(session), artifactId);
+    const proposal = this.#db.proposal(artifact.id);
+    return proposal && { id: proposal.id, name: artifact.description.name, changes: loosened(artifact.description, proposal.description) };
+  }
+
+  /** The owner's answer to the update with this ID. Returns false if it no longer waits. Never offer this to an AI. */
+  decide(session: string, artifactId: string, proposalId: string, approved: boolean): boolean {
+    const artifact = this.#owned(this.personOf(session), artifactId);
+    const proposal = this.#db.proposal(artifact.id);
+    if (proposal?.id !== proposalId) return false;
+    if (!approved) {
+      this.#db.removeProposal(artifact.id);
+      return true;
+    }
+    const { description, files } = proposal;
+    // The usual update checks everything again, such as records that were added in the meantime.
+    const params = { artifact: artifact.id, baseRevision: artifact.revision, description, files, approve: loosened(artifact.description, description) };
+    const answer = this.handle(session, { jsonrpc: "2.0", id: 1, method: "artifacts/update", params })!;
+    if ("error" in answer) throw new AapError(answer.error.data.code, answer.error.message, answer.error.data);
+    return true;
   }
 
   #artifactSession(id: string): Session {

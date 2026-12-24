@@ -26,6 +26,10 @@ The host listens only on this computer. To let others in, put a web server with 
 
 To share an artifact, the other person signs in once and gives you the user ID on their home page.
 
+## Changes that wait for the owner
+
+An AI can send a new version through the [MCP server](../mcp/README.md). If that version gives more people access to existing records, it waits at `/approve/<artifact>` until the owner approves it.
+
 ## Tests
 
 `npm run test:host` and `npm run test:browser` need Chrome 152 or later. Set `AAP_BROWSER` if it is not at `/usr/bin/google-chrome`.

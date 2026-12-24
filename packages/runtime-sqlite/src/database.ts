@@ -17,6 +17,13 @@ export interface Artifact {
   description: Description;
 }
 
+/** A new version that waits for the owner. It is always based on the current revision, because an update removes it. */
+export interface Proposal {
+  id: string;
+  description: Description;
+  files: ArtifactFile[];
+}
+
 export type Member = { user: string; role: "viewer" | "contributor" };
 
 export interface Query {
@@ -58,6 +65,9 @@ export class Database {
       ) STRICT;
       CREATE TABLE IF NOT EXISTS members (
         artifact TEXT NOT NULL REFERENCES artifacts, person TEXT NOT NULL REFERENCES people, role TEXT, PRIMARY KEY (artifact, person)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS proposals (
+        artifact TEXT PRIMARY KEY REFERENCES artifacts, id TEXT NOT NULL, description TEXT NOT NULL, files TEXT NOT NULL
       ) STRICT;
       CREATE TABLE IF NOT EXISTS records (
         artifact TEXT NOT NULL REFERENCES artifacts, collection TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL,
@@ -131,10 +141,22 @@ export class Database {
   }
   updateArtifact(id: string, revision: number, description: Description, files: ArtifactFile[]) {
     this.#run("UPDATE artifacts SET revision = ?, description = ?, files = ? WHERE id = ?", revision, JSON.stringify(description), JSON.stringify(files), id);
+    this.removeProposal(id);
+  }
+  proposal(artifact: string): Proposal | undefined {
+    const row = this.#get("SELECT id, description, files FROM proposals WHERE artifact = ?", artifact);
+    return row && { id: row.id, description: JSON.parse(row.description), files: JSON.parse(row.files) };
+  }
+  saveProposal(artifact: string, { id, description, files }: Proposal) {
+    this.#run("INSERT OR REPLACE INTO proposals VALUES (?, ?, ?, ?)", artifact, id, JSON.stringify(description), JSON.stringify(files));
+  }
+  removeProposal(artifact: string) {
+    this.#run("DELETE FROM proposals WHERE artifact = ?", artifact);
   }
   deleteArtifact(id: string) {
     this.#run("DELETE FROM records WHERE artifact = ?", id);
     this.#run("DELETE FROM members WHERE artifact = ?", id);
+    this.removeProposal(id);
     this.#run("DELETE FROM artifacts WHERE id = ?", id);
   }
   setPublic(id: string, value: boolean) {

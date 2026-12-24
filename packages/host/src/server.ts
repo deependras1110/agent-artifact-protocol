@@ -1,11 +1,11 @@
 // Shows artifacts in a browser: sign-in, the host's own pages, and a sandbox for artifact code.
-import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync, realpathSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { stripTypeScriptTypes } from "node:module";
 import type { AddressInfo } from "node:net";
 import { AapError, type Options, Runtime } from "@aap/runtime-sqlite";
-import { artifactPage, homePage, messagePage } from "./pages.ts";
+import { approvePage, artifactPage, homePage, messagePage } from "./pages.ts";
 import { type Attempt, Flow, type Provider } from "./sign-in.ts";
 
 export interface HostOptions {
@@ -51,6 +51,9 @@ const TYPES: Record<string, string> = {
 
 const random = () => randomBytes(32).toString("base64url");
 
+/** Stands for a database file, so that a tool can tell whether the host on some port shows the same data. */
+export const dataId = (path: string) => createHash("sha256").update(realpathSync(path)).digest("base64url");
+
 const browserFile = (name: string) => readFileSync(new URL(`./browser/${name}`, import.meta.url), "utf8");
 const STATIC: Record<string, { type: string; body: string }> = { "host.css": { type: TYPES["css"]!, body: browserFile("host.css") } };
 for (const name of ["shared", "home", "artifact"]) STATIC[`${name}.js`] = { type: TYPES["js"]!, body: stripTypeScriptTypes(browserFile(`${name}.ts`)) };
@@ -68,6 +71,7 @@ export class Host {
   readonly runtime: Runtime;
   #flow: Flow | undefined;
   #local: boolean;
+  #data: string | null;
   #server: Server;
   #logins = new Map<string, Login>();
   #attempts = new Map<string, Attempt & { expires: number }>();
@@ -75,12 +79,13 @@ export class Host {
   #runOf = new Map<string, Run>();
   #tickets = new Map<string, { session: string | null; artifact: string }>();
 
-  private constructor(server: Server, url: string, runtime: Runtime, flow: Flow | undefined, local: boolean) {
+  private constructor(server: Server, url: string, runtime: Runtime, flow: Flow | undefined, { localAccount, path }: HostOptions) {
     this.#server = server;
     this.url = url;
     this.runtime = runtime;
     this.#flow = flow;
-    this.#local = local;
+    this.#local = localAccount !== undefined;
+    this.#data = path ? dataId(path) : null;
   }
 
   static async start(options: HostOptions): Promise<Host> {
@@ -100,7 +105,7 @@ export class Host {
           if (host) host.#notify(session, message);
         },
       });
-      host = new Host(server, url, runtime, flow, options.localAccount !== undefined);
+      host = new Host(server, url, runtime, flow, options);
       return host;
     } catch (error) {
       server.close();
@@ -147,6 +152,9 @@ export class Host {
         case "GET /callback": return await this.#callback(request, url, response);
         case "POST /sign-out": return this.#signOut(request, response);
         case "GET /a": return this.#open(request, second, response);
+        case "GET /approve": return this.#proposal(request, second, response);
+        case "POST /approve": return await this.#decide(request, second, response);
+        case "GET /about": return void response.writeHead(200, { "content-type": TYPES["json"] }).end(JSON.stringify({ aapHost: true, data: this.#data }));
         case "GET /run": return this.#file(request, second, rest, response);
         case "GET /events": return this.#events(request, second, response);
         case "POST /message": {
@@ -244,7 +252,7 @@ export class Host {
 
   async #signIn(url: URL, response: ServerResponse) {
     const wanted = url.searchParams.get("next") ?? "/";
-    const next = /^\/a\/[A-Za-z0-9-]+$/.test(wanted) ? wanted : "/";
+    const next = /^\/(a|approve)\/[A-Za-z0-9-]+$/.test(wanted) ? wanted : "/";
     if (this.#local) {
       this.#startLogin(response, this.runtime.signInLocally());
       return this.#redirect(response, next);
@@ -319,6 +327,44 @@ export class Host {
     this.#endRunLater(token, run);
     const { name, entry, role } = this.runtime.opened(session);
     this.#page(response, 200, artifactPage({ name, entry, role, artifact, token, signedIn: login !== undefined }), `${this.url}/run/${token}/`);
+  }
+
+  // ---- Changes that wait for the owner ----
+
+  /** Runs `work` for a signed-in owner. To anyone else, it looks as if there is nothing here. */
+  #asOwner<T>(login: Login | undefined, work: (session: string) => T): T | undefined {
+    if (!login) return undefined;
+    try {
+      return work(login.session);
+    } catch (error) {
+      if (error instanceof AapError && (error.data.code === "not_found" || error.data.code === "forbidden")) return undefined;
+      throw error;
+    }
+  }
+
+  #proposal(request: IncomingMessage, artifact: string, response: ServerResponse) {
+    const login = this.#login(request);
+    const proposal = this.#asOwner(login, (session) => this.runtime.proposed(session, artifact));
+    if (proposal) return this.#page(response, 200, approvePage({ artifact, ...proposal }));
+    const next = /^[A-Za-z0-9-]+$/.test(artifact) ? `/sign-in?next=/approve/${artifact}` : "/sign-in";
+    this.#page(response, 404, messagePage("Nothing to approve", login ? "No change is waiting for you here. It may have been approved or replaced already." : "Sign in to see whether a change is waiting for you.", login ? undefined : next));
+  }
+
+  async #decide(request: IncomingMessage, artifact: string, response: ServerResponse) {
+    const login = this.#login(request);
+    if (!login) throw new HttpError(403, "Sign in first.");
+    const form = new URLSearchParams(await body(request, 1000));
+    const answer = form.get("answer");
+    if (answer !== "yes" && answer !== "no") throw new HttpError(400, "Choose one of the two buttons.");
+    let done;
+    try {
+      done = this.#asOwner(login, (session) => this.runtime.decide(session, artifact, form.get("id") ?? "", answer === "yes"));
+    } catch (error) {
+      if (!(error instanceof AapError)) throw error;
+      throw new HttpError(409, [error.message, ...(error.data.problems ?? []).map((p) => `${p.path}: ${p.message}`)].join(" "));
+    }
+    if (!done) throw new HttpError(409, "This change is no longer waiting. Nothing was changed. Open the link again to see the newest one.");
+    this.#redirect(response, `/a/${artifact}`);
   }
 
   /** The token is a secret of the page that shows the artifact. The login must match too. */

@@ -1,3 +1,5 @@
+import type { LoosenedAccess } from "@aap/interface";
+
 // The host's own pages. Everything that comes from people or artifacts is escaped.
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -28,6 +30,19 @@ export const homePage = (me: string, artifacts: { artifact: string; name: string
 <form method="post" action="/sign-out"><button>Sign out</button></form>
 </main>
 <script type="module" src="/static/home.js"></script>`);
+
+const GROUPS = { viewer: "Everyone who can open it", contributor: "Contributors", owner: "You, the owner", author: "The person who wrote a record" };
+const ACTIONS = { read: "read", create: "add", update: "change", delete: "delete" };
+
+export const approvePage = (o: { artifact: string; id: string; name: string; changes: LoosenedAccess[] }) =>
+  page(`Approve a change to ${o.name}`, `<main>
+<h1>Approve a change to ${escape(o.name)}?</h1>
+<p>A new version is ready. It lets more people do these things, also with what is already stored:</p>
+<ul>${o.changes.flatMap((c) => c.groups.map((g) => `<li>${GROUPS[g]} can ${ACTIONS[c.action]} records in <strong>${escape(c.collection)}</strong></li>`)).join("")}</ul>
+<p>Approve this only if you asked for it. If you don't, the artifact stays as it is.</p>
+<form method="post" action="/approve/${escape(o.artifact)}"><input type="hidden" name="id" value="${escape(o.id)}">
+<button name="answer" value="no">Don't change it</button> <button name="answer" value="yes" class="danger">Approve and update</button></form>
+</main>`);
 
 export const artifactPage = (o: { name: string; role: string; artifact: string; token: string; entry: string; signedIn: boolean }) =>
   page(o.name, `<header>
