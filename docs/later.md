@@ -30,7 +30,10 @@ Good ideas that version one does not need. Nothing here is promised.
 - Icons and other web app manifest fields
 
 ## Project
-- An SDK and an MCP server
+- An MCP server
+- Opening an artifact with one command, and again after each edit
+- A check that finds code that a runtime will block, such as a script from a CDN
+- Making TypeScript types from an artifact's description
 - A second database for the reference runtime
 - Showing an artifact inside an MCP Apps host
 - Measuring whether an AI can port an app just as well without the standard
