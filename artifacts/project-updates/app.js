@@ -1,4 +1,7 @@
-import { call, watch } from "./aap.js";
+import { connect, newKey } from "./sdk.js";
+
+const artifact = connect();
+const collections = { updates: artifact.collection("updates"), comments: artifact.collection("comments") };
 
 const PAGE = 20;
 const STATUS = { "on-track": "On track", "at-risk": "At risk", "off-track": "Off track" };
@@ -11,7 +14,7 @@ let shown = PAGE;
 const edits = new Map();
 /** Comments being written, by update ID. */
 const drafts = new Map();
-const names = new Map();
+let names = new Map();
 
 /** Makes an element. Text is always set as text, never as HTML. */
 function el(tag, props = {}, ...children) {
@@ -38,44 +41,16 @@ async function attempt(work) {
 
 // ---- Reading ----
 
-async function listAll(params, most) {
-  const records = [];
-  let cursor;
-  do {
-    const page = await call("storage/list", { limit: Math.min(100, most - records.length), ...params, ...(cursor ? { cursor } : {}) });
-    records.push(...page.records);
-    cursor = page.nextCursor;
-  } while (cursor && records.length < most);
-  return { records, more: cursor !== undefined };
+/** Reads everything on the page. */
+async function load() {
+  const { records, more } = await collections.updates.list({ orderBy: { field: "$createdAt", direction: "desc" }, max: shown });
+  const comments = await Promise.all(records.map((update) => collections.comments.list({ where: { updateId: update.id }, max: 500 })));
+  names = await artifact.names([...records, ...comments.flatMap((c) => c.records)].map((r) => r.author));
+  draw(records.map((update, i) => ({ update, comments: comments[i].records })), more);
 }
 
-async function learnNames(records) {
-  const unknown = [...new Set(records.flatMap((r) => [r.author, r.updatedBy]))].filter((id) => !names.has(id));
-  for (let i = 0; i < unknown.length; i += 100) {
-    const { users } = await call("identity/users", { ids: unknown.slice(i, i + 100) });
-    for (const user of users) names.set(user.id, user.name);
-  }
-}
-
-let loading;
-let again = false;
-/** Reads everything on the page again. Calls that arrive while it runs share one more run. */
-function refresh() {
-  if (loading) {
-    again = true;
-    return loading;
-  }
-  loading = (async () => {
-    do {
-      again = false;
-      const { records, more } = await listAll({ collection: "updates", orderBy: { field: "$createdAt", direction: "desc" }, limit: PAGE }, shown);
-      const comments = await Promise.all(records.map((update) => listAll({ collection: "comments", where: { updateId: update.id } }, 500)));
-      await learnNames([...records, ...comments.flatMap((c) => c.records)]);
-      draw(records.map((update, i) => ({ update, comments: comments[i].records })), more);
-    } while (again);
-  })().finally(() => (loading = undefined));
-  return loading;
-}
+let live;
+const refresh = () => live.refresh();
 
 // ---- Showing ----
 
@@ -169,7 +144,7 @@ function commentForm(updateId) {
       const draft = drafts.get(updateId);
       // The same key again after a failure, so that a comment is never saved twice.
       draft.key ??= newKey();
-      await call("storage/create", { collection: "comments", data: { updateId, text: draft.text }, retryKey: draft.key });
+      await collections.comments.create({ updateId, text: draft.text }, { retryKey: draft.key });
       drafts.delete(updateId);
       await refresh();
     });
@@ -179,13 +154,11 @@ function commentForm(updateId) {
 
 // ---- Changing ----
 
-const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-
 async function save(collection, id) {
   const edit = edits.get(id);
   const changes = collection === "updates" ? { text: edit.text, status: edit.status ?? "on-track" } : { text: edit.text };
   try {
-    await call("storage/update", { collection, id, version: edit.version, changes });
+    await collections[collection].update({ id, version: edit.version }, changes);
     edits.delete(id);
   } catch (error) {
     if (error.code !== "conflict") throw error;
@@ -199,7 +172,7 @@ async function save(collection, id) {
 
 async function remove(collection, record) {
   try {
-    await call("storage/delete", { collection, id: record.id, version: record.version });
+    await collections[collection].delete(record);
   } catch (error) {
     if (error.code !== "conflict") throw error;
     notice("Not deleted, because this just changed. Look at it again first.");
@@ -213,7 +186,7 @@ $("#post").addEventListener("submit", (event) => {
   const form = event.target;
   void attempt(async () => {
     postKey ??= newKey();
-    await call("storage/create", { collection: "updates", data: { text: form.elements.text.value, status: form.elements.status.value }, retryKey: postKey });
+    await collections.updates.create({ text: form.elements.text.value, status: form.elements.status.value }, { retryKey: postKey });
     postKey = undefined;
     form.reset();
     await refresh();
@@ -225,9 +198,8 @@ $("#more").addEventListener("click", () => {
 });
 
 void attempt(async () => {
-  ({ user: me, role } = await call("identity/me"));
+  ({ user: me, role } = await artifact.me());
   $("#post").hidden = !canWrite();
   if (!canWrite()) notice(me ? "You can read this page. Ask the owner if you want to post." : "Sign in to take part.");
-  await refresh();
-  await watch(["updates", "comments"], () => void refresh().catch((error) => notice(error.message)));
+  live = artifact.live(["updates", "comments"], load, (error) => notice(error.message));
 });
