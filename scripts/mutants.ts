@@ -88,26 +88,49 @@ const mutants: Mutant[] = [
 ];
 
 const packages = new URL("../packages/", import.meta.url);
-const ALSO: Record<string, [string, string][]> = {
+const ALSO: Record<string, [string, string, string?][]> = {
   "ignores unknown parameters": [["const problem = (required[name] ?? optional[name])!(value);", "const problem = (required[name] ?? optional[name])?.(value);"]],
   "ignores retry keys": [["uniqueKey(collection, person, data), retryKey ?? null)", "uniqueKey(collection, person, data), null)"]],
   // This break needs a write after the rollback, because a transaction protects everything inside it.
   "keeps part of a refused update": [["  #features: string[];", "  #features: string[];\n  #later: (() => void) | undefined;"], ["const known = error instanceof AapError", "this.#later?.();\n      this.#later = undefined;\n      const known = error instanceof AapError"]],
 };
 
-async function check([rule, what, file, from, to]: Mutant, index: number): Promise<string | undefined> {
+// Breaks in the host. Their files are in packages/host, and their tests need a browser.
+const hostMutants: Mutant[] = [
+  ["WEB-1", "answers with text", "browser/artifact.ts", "frame.contentWindow?.postMessage(message, \"*\")", "frame.contentWindow?.postMessage(JSON.stringify(message), \"*\")"],
+  ["WEB-1", "does not pass on notifications", "server.ts", "this.#runOf.get(session)?.events?.write", "false && this.#runOf.get(session)?.events?.write"],
+  ["WEB-2", "blocks inline scripts", "server.ts", "`script-src ${own} 'unsafe-inline'`", "`script-src ${own}`"],
+  ["WEB-2", "blocks the artifact's own files", "server.ts", "`script-src ${own} 'unsafe-inline'`", "`script-src 'unsafe-inline'`"],
+  ["WEB-3", "listens to any window", "browser/artifact.ts", "if (source !== frame.contentWindow) return;", ""],
+  ["SEC-1", "gives artifacts the host's origin", "server.ts", "\"sandbox allow-scripts allow-forms\"", "\"sandbox allow-scripts allow-forms allow-same-origin\""],
+  ["SEC-2", "allows any request", "server.ts", "`connect-src ${own}`", "\"connect-src *\""],
+  ["SEC-2", "leaves out the connection allowlist", "server.ts", "response.setHeader(\"connection-allowlist\", `(\"${own}*\")`);", ""],
+  ["SEC-2", "allows new windows", "server.ts", "\"sandbox allow-scripts allow-forms\"", "\"sandbox allow-scripts allow-forms allow-popups\""],
+  ["SEC-3", "serves files outside the frame", "server.ts", " || purpose === undefined || purpose === \"document\"", ""],
+];
+// The frame has two locks on its origin and its windows, and a second one on requests. Take away both, or the break has no effect.
+Object.assign(ALSO, {
+  "gives artifacts the host's origin": [["sandbox=\"allow-scripts allow-forms\"", "sandbox=\"allow-scripts allow-forms allow-same-origin\"", "pages.ts"]],
+  "allows new windows": [["sandbox=\"allow-scripts allow-forms\"", "sandbox=\"allow-scripts allow-forms allow-popups\"", "pages.ts"], ["response.setHeader(\"connection-allowlist\", `(\"${own}*\")`);", ""]],
+  "allows any request": [["response.setHeader(\"connection-allowlist\", `(\"${own}*\")`);", ""]],
+});
+
+const browserAt = process.argv.indexOf("--browser");
+const browser = browserAt === -1 ? undefined : process.argv[browserAt + 1];
+const all = [...mutants.map((mutant) => ({ mutant, home: "runtime-sqlite/" })), ...(browser ? hostMutants.map((mutant) => ({ mutant, home: "host/" })) : [])];
+
+async function check({ mutant: [rule, what, file, from, to], home }: (typeof all)[number], index: number): Promise<string | undefined> {
   const folder = new URL(`.mutant-${index}/`, packages);
   try {
-    cpSync(new URL("runtime-sqlite/", packages), folder, { recursive: true });
-    const path = new URL(`src/${file}`, folder);
-    let source = readFileSync(path, "utf8");
-    for (const [a, b] of [[from, to], ...(ALSO[what] ?? [])] as [string, string][]) {
-      if (source.split(a).length !== 2) return `${rule} "${what}": the text to change appears ${source.split(a).length - 1} times in ${file}`;
-      source = source.replace(a, () => b);
+    cpSync(new URL(home, packages), folder, { recursive: true });
+    for (const [a, b, other] of [[from, to], ...(ALSO[what] ?? [])] as [string, string, string?][]) {
+      const path = new URL(`src/${other ?? file}`, folder);
+      const source = readFileSync(path, "utf8");
+      if (source.split(a).length !== 2) return `${rule} "${what}": the text to change appears ${source.split(a).length - 1} times in ${other ?? file}`;
+      writeFileSync(path, source.replace(a, () => b));
     }
-    writeFileSync(path, source);
     const command = [process.execPath, "--disable-warning=ExperimentalWarning", new URL("src/stdio.ts", folder).pathname, ...(rule === "STO-24" ? ["--no-watch"] : [])];
-    const report = await run(command, { only: [rule], stopAtFirst: true });
+    const report = await run(command, { only: [rule], stopAtFirst: true, ...(home === "host/" ? { browser: browser! } : {}) });
     if (!report.failed.length) return `${rule} "${what}": NOT caught (${report.passed} tests passed)`;
     console.log(`caught  ${rule}  ${what}\n        by "${report.failed[0]!.name}": ${report.failed[0]!.error.split("\n")[0]!.slice(0, 140)}`);
   } catch (error) {
@@ -118,7 +141,7 @@ async function check([rule, what, file, from, to]: Mutant, index: number): Promi
 }
 
 const problems: string[] = [];
-const queue = [...mutants.entries()];
+const queue = [...all.entries()];
 await Promise.all(Array.from({ length: Math.max(2, availableParallelism()) }, async () => {
   for (let next = queue.shift(); next; next = queue.shift()) {
     const problem = await check(next[1], next[0]);
@@ -126,9 +149,9 @@ await Promise.all(Array.from({ length: Math.max(2, availableParallelism()) }, as
   }
 }));
 
-const broken = new Set(mutants.map(([rule]) => rule));
-const never = [...new Set(tests.flatMap((t) => t.covers))].filter((rule) => !broken.has(rule));
-console.log(`\n${mutants.length - problems.length} of ${mutants.length} deliberate breaks were caught.`);
+const broken = new Set(all.map(({ mutant }) => mutant[0]));
+const never = [...new Set(tests.filter((t) => browser || !t.needsBrowser).flatMap((t) => t.covers))].filter((rule) => !broken.has(rule));
+console.log(`\n${all.length - problems.length} of ${all.length} deliberate breaks were caught.${browser ? "" : " The breaks in the host need --browser."}`);
 if (never.length) console.log(`Rules without a deliberate break: ${never.join(", ")}`);
 if (problems.length) {
   console.error(problems.join("\n"));

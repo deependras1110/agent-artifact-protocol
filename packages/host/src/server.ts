@@ -175,6 +175,8 @@ export class Host {
       "default-src 'none'", "script-src 'self'", "style-src 'self'", "connect-src 'self'", `frame-src ${frames}`, "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
     ].join("; "));
     response.setHeader("cross-origin-opener-policy", "same-origin");
+    // With "no-referrer", a browser would hide where the sign-out form came from.
+    response.setHeader("referrer-policy", "same-origin");
     response.writeHead(status, { "content-type": TYPES["html"] }).end(html);
   }
 

@@ -17,6 +17,7 @@ Good ideas that version one does not need. Nothing here is promised.
 - Inviting someone who has never signed in, for example by email
 - More than one owner, and transferring ownership
 - Groups and per-field permissions
+- A standard call that lists the artifacts a person can open. The host asks its own runtime for now
 - Erasing one person's data on request
 - Marking records that an AI wrote on someone's behalf
 

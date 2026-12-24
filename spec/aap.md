@@ -140,7 +140,7 @@ Rules:
 - **IDN-4** `name` MUST come from the provider's `name` claim. If there is none, the runtime uses a neutral name and MUST NOT use the email address.
 - **IDN-5** `identity/me` MUST describe the person whose session it is.
 - **IDN-6** `identity/users` MUST leave out people who have never had a role in the artifact or written in it.
-- **IDN-7** The runtime MUST protect the sign-in flow itself, for example with `state`, `nonce` and PKCE. _(Not testable: the tests start from a finished ID token and have no browser.)_
+- **IDN-7** The runtime MUST protect the sign-in flow itself, for example with `state`, `nonce` and PKCE. _(Not testable: the tests start from a finished ID token, because every provider has its own sign-in pages.)_
 
 A runtime used by one person on their own computer MAY use a single local account with no sign-in provider.
 
