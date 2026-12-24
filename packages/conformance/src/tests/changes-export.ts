@@ -87,6 +87,66 @@ test("same or tighter access needs no approval", ["CHG-6"], async (h) => {
   await update(s, describe({ ...notes({ read: ["viewer"], create: ["owner"], update: [], delete: [] }), fresh: notes(OPEN)["notes"]! }), 2);
 });
 
+// ---- Deleting the artifact ----
+
+test("a deletion based on an old revision is refused", ["CHG-1"], async (h) => {
+  const s = await setup(h);
+  const next = describe(notes(), { version: "2" });
+  await update(s, next);
+  const before = await snapshot(s);
+  for (const baseRevision of [1, 3]) {
+    const { latest } = await fails(s.owner.call("artifacts/delete", { artifact: s.artifact, baseRevision }), "conflict");
+    assert.deepEqual(latest, { revision: 2, description: next });
+  }
+  await fails(s.owner.call("artifacts/delete", { artifact: s.artifact } as any), "invalid_params");
+  assert.deepEqual(await snapshot(s), before);
+});
+
+test("a deleted artifact is gone for everyone, also where it is open", ["CHG-7", "SES-6"], async (h) => {
+  const s = await setup(h);
+  const record = await s.asContributor.create({ text: "x" });
+  await s.owner.call("sharing/setPublic", { artifact: s.artifact, public: true });
+  const asNobody = await h.open(null, s.artifact);
+  await s.owner.call("artifacts/delete", { artifact: s.artifact, baseRevision: 1 });
+
+  for (const p of [s.owner, s.contributor, s.viewer, s.stranger]) {
+    const a = { artifact: s.artifact };
+    await fails(p.open(s.artifact), "not_found");
+    for (const method of ["artifacts/get", "sharing/get", "export/mine", "export/all"] as const) await fails(p.call(method, a), "not_found");
+    await fails(p.call("artifacts/delete", { ...a, baseRevision: 1 }), "not_found");
+    await fails(p.call("sharing/setPublic", { ...a, public: true }), "not_found");
+    await fails(p.call("records/delete", { ...a, collection: "notes", id: record.id, version: 1 }), "not_found");
+  }
+  await fails(h.open(null, s.artifact), "not_found");
+  await fails(h.call(asNobody, "storage/list", { collection: "notes" }), "not_found");
+  for (const opened of [s.asOwner, s.asContributor, s.asViewer]) {
+    await fails(opened.call("identity/me", {}), "not_found");
+    await fails(opened.list(), "not_found");
+    await fails(opened.get(record.id), "not_found");
+    await fails(opened.create({ text: "y" }), "not_found");
+  }
+  const again = await s.owner.call("artifacts/install", { description: describe(notes()), files: FILES });
+  assert.notEqual(again.artifact, s.artifact);
+  assert.deepEqual(await (await s.owner.open(again.artifact)).list(), []);
+});
+
+test("a deletion leaves other artifacts and accounts alone", ["CHG-8"], async (h) => {
+  const s = await setup(h);
+  const { artifact } = await s.owner.call("artifacts/install", { description: describe(notes()), files: FILES });
+  await s.owner.call("sharing/grant", { artifact, user: s.contributor.id, role: "contributor" });
+  const other = await s.contributor.open(artifact);
+  await other.create({ text: "keep" });
+  await s.asContributor.create({ text: "delete" });
+  const copy = async () => ({ ...(await s.owner.call("export/all", { artifact })), exportedAt: "" });
+  const before = await copy();
+  await s.owner.call("artifacts/delete", { artifact: s.artifact, baseRevision: 1 });
+  assert.deepEqual(await copy(), before);
+  assert.equal((await other.call("identity/me", {})).user!.id, s.contributor.id);
+  // Someone who only had access to the deleted artifact can still be given access to another.
+  await s.owner.call("sharing/grant", { artifact, user: s.viewer.id, role: "viewer" });
+  assert.equal((await (await s.viewer.open(artifact)).list()).length, 1);
+});
+
 // ---- Export ----
 
 const setupExport = async (h: any) => {

@@ -76,6 +76,7 @@ test("only the owner can use the owner's powers", ["PER-3"], async (h) => {
     await fails(p.call("sharing/revoke", { ...a, user: s.viewer.id }), "forbidden");
     await fails(p.call("sharing/setPublic", { ...a, public: true }), "forbidden");
     await fails(p.call("artifacts/update", { ...a, baseRevision: 1, description: describe(notes()), files: FILES }), "forbidden");
+    await fails(p.call("artifacts/delete", { ...a, baseRevision: 1 }), "forbidden");
     await fails(p.call("records/delete", { ...a, collection: "notes", id: record.id, version: 1 }), "forbidden");
     await fails(p.call("export/all", a), "forbidden");
     assert.equal((await p.call("artifacts/get", a)).revision, 1);

@@ -21,7 +21,8 @@ Good ideas that version one does not need. Nothing here is promised.
 - Marking records that an AI wrote on someone's behalf
 
 ## Artifacts
-- Deleting an artifact and all its data
+- Undoing the deletion of an artifact
+- Telling people before an artifact they wrote in is deleted
 - Network access to declared addresses
 - Outside services that need keys, with the runtime holding the keys
 - Signed proof of which AI made an artifact (C2PA)

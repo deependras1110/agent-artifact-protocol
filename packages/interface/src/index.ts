@@ -152,6 +152,7 @@ export interface OwnerMethods {
     };
     result: { revision: number };
   };
+  "artifacts/delete": { params: { artifact: string; baseRevision: number }; result: {} };
   "sharing/get": { params: { artifact: string }; result: Sharing };
   "sharing/grant": {
     params: { artifact: string; user: string; role: "viewer" | "contributor" };
@@ -200,6 +201,7 @@ export const OWNER_METHODS = [
   "artifacts/install",
   "artifacts/get",
   "artifacts/update",
+  "artifacts/delete",
   "sharing/get",
   "sharing/grant",
   "sharing/revoke",

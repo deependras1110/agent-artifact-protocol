@@ -389,9 +389,7 @@ export class Runtime {
       check: (p) => check(p, { artifact: id, baseRevision: integer, description: object, files: FILES }, { approve: APPROVE }),
       run: (person: string, { artifact: artifactId, baseRevision, description, files, approve }) => {
         const artifact = this.#owned(person, artifactId);
-        if (artifact.revision !== baseRevision) {
-          throw new AapError("conflict", "The artifact has changed since you read it.", { latest: { revision: artifact.revision, description: artifact.description } });
-        }
+        this.#sameRevision(artifact, baseRevision);
         const next = checkDescription(description, files, this.#features);
         if (next.id !== artifact.description.id) {
           throw new AapError("incompatible", "An update cannot change the artifact's id.", { problems: [{ path: "/id", message: `must stay ${JSON.stringify(artifact.description.id)}` }] });
@@ -404,6 +402,16 @@ export class Runtime {
         this.#db.updateArtifact(artifact.id, artifact.revision + 1, next, files);
         this.#db.replaceUniqueKeys(artifact.id, keys);
         return { revision: artifact.revision + 1 };
+      },
+    },
+
+    "artifacts/delete": {
+      check: (p) => check(p, { artifact: id, baseRevision: integer }),
+      run: (person: string, { artifact: artifactId, baseRevision }) => {
+        const artifact = this.#owned(person, artifactId);
+        this.#sameRevision(artifact, baseRevision);
+        this.#db.deleteArtifact(artifact.id);
+        return {};
       },
     },
 
@@ -484,6 +492,12 @@ export class Runtime {
       },
     },
   };
+
+  #sameRevision(artifact: Artifact, revision: number) {
+    if (artifact.revision !== revision) {
+      throw new AapError("conflict", "The artifact has changed since you read it.", { latest: { revision: artifact.revision, description: artifact.description } });
+    }
+  }
 
   #notOwner(artifact: Artifact, user: string) {
     if (artifact.owner === user) throw new AapError("invalid_params", "The owner's role cannot be changed.");

@@ -128,6 +128,11 @@ export class Database {
   updateArtifact(id: string, revision: number, description: Description, files: ArtifactFile[]) {
     this.#run("UPDATE artifacts SET revision = ?, description = ?, files = ? WHERE id = ?", revision, JSON.stringify(description), JSON.stringify(files), id);
   }
+  deleteArtifact(id: string) {
+    this.#run("DELETE FROM records WHERE artifact = ?", id);
+    this.#run("DELETE FROM members WHERE artifact = ?", id);
+    this.#run("DELETE FROM artifacts WHERE id = ?", id);
+  }
   setPublic(id: string, value: boolean) {
     this.#run("UPDATE artifacts SET public = ? WHERE id = ?", value ? 1 : 0, id);
   }

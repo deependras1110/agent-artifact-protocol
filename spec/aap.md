@@ -277,7 +277,7 @@ Each role includes the ones above it in this table. `author` is not a role. An e
 
 - **PER-1** The runtime MUST allow an action only to people in the groups that the description lists for it.
 - **PER-2** A new artifact MUST be private: only its owner can open it.
-- **PER-3** Only the owner can share the artifact, make it public, change its code, delete other people's records on the owner surface, or export everything. The runtime MUST refuse others who have access, with `forbidden`.
+- **PER-3** Only the owner can share the artifact, make it public, change its code, delete it, delete other people's records on the owner surface, or export everything. The runtime MUST refuse others who have access, with `forbidden`.
 - **PER-4** The runtime MUST NOT make an artifact public, or give anyone access, unless the owner chose it.
 - **PER-5** A person without an account MUST be able to read a public artifact as a viewer, MUST NOT open one that is not public, and MUST NOT create, update or delete anything.
 - **PER-6** A signed-in person without a role of their own MUST have the `viewer` role in a public artifact.
@@ -302,15 +302,21 @@ Each role includes the ones above it in this table. `author` is not a role. An e
 - `artifacts/install` takes a `description` and `files`, and returns the installed artifact's ID and `revision` 1. Anyone signed in can install. They become the owner.
 - `artifacts/get` returns the description, revision and the person's role to anyone with access.
 - `artifacts/update` takes `artifact`, `baseRevision`, `description`, `files` and an optional `approve`. It replaces the description and all files.
+- `artifacts/delete` takes `artifact` and `baseRevision`. It removes the artifact for good.
 
-- **CHG-1** An update based on an old revision MUST be refused with `conflict`, and `latest` holds the current revision and description.
+- **CHG-1** An update or deletion based on an old revision MUST be refused with `conflict`, and `latest` holds the current revision and description.
 - **CHG-2** Before an update, the runtime MUST check every stored record against the new description. If any record would break its schema or `unique` rule, or its collection is gone, the runtime refuses with `incompatible` and a list of problems.
 - **CHG-3** A refused update MUST change nothing.
 - **CHG-4** A successful update MUST leave every stored record exactly as it was.
 - **CHG-5** An update MUST NOT change the description's `id`. The runtime refuses it with `incompatible`.
 - **CHG-6** If an update lets a new group do something in an existing collection, the runtime MUST refuse it with `approval_required`. `changes` lists each `collection`, `action` and the `groups` added. The update succeeds only if `approve` holds the same list. If nothing gets looser, `approve` is ignored.
 
+- **CHG-7** After a deletion, the artifact's code, sharing and records MUST be gone from every call, for everyone and in sessions that are already open. It looks as if the artifact never existed, and its ID is never used again.
+- **CHG-8** A deletion MUST NOT change any other artifact, or remove anyone's account.
+
 A tool that sends `approve` SHOULD first show the list to the owner and get their agreement.
+
+Deleting an artifact also deletes what other people wrote in it, and they can no longer export it. A tool SHOULD say so, and offer an export, before it sends `artifacts/delete`. These rules do not cover copies outside the calls, such as backups.
 
 A field that is in use can never be removed. To retire one, keep it and set `deprecated` to `true`.
 
