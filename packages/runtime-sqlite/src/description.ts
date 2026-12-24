@@ -9,9 +9,9 @@ const schema = JSON.parse(readFileSync(new URL("../../../spec/schema/description
 const validate = new Ajv2020({ allErrors: true, strictRequired: false }).compile<Description>(schema);
 const PATH = new RegExp(schema.$defs.path.pattern);
 
-export function toProblems(errors: ErrorObject[] | null | undefined): Problem[] {
+function toProblems(errors: ErrorObject[] | null | undefined): Problem[] {
   return (errors ?? []).slice(0, 20).map((e) => {
-    const extra = e.params["additionalProperty"] ?? e.params["unevaluatedProperty"];
+    const extra = e.params["additionalProperty"];
     const values = e.params["allowedValues"] ?? (e.keyword === "const" ? [e.params["allowedValue"]] : undefined);
     return {
       path: e.instancePath || "/",

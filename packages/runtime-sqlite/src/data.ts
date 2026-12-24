@@ -1,44 +1,57 @@
 // Checks and changes the data inside a record. Pure functions, with no storage.
-import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import type { Collection, FieldType, Json, JsonObject, Problem } from "@aap/interface";
-import { toProblems } from "./description.ts";
 import { AapError } from "./errors.ts";
 
 export const MAX_BYTES = 100_000;
 const MAX_DEPTH = 100;
+const MAX_PROBLEMS = 20;
 
-const ajv = new Ajv2020({ allErrors: true, strictRequired: false, ownProperties: true, addUsedSchema: false });
-const compiled = new WeakMap<object, ValidateFunction>();
-
-/** The spec refuses fields that the schema does not define, at every level. */
-function closed(type: FieldType): object {
-  if (type.type === "array") return { ...type, items: closed(type.items) };
-  if (type.type !== "object") return type;
-  const properties = Object.fromEntries(Object.entries(type.properties).map(([name, child]) => [name, closed(child)]));
-  return { ...type, properties, additionalProperties: false };
+/** Returns what is wrong with the data, or an empty list. The schema was checked when the artifact was installed. */
+export function problemsWith(data: JsonObject, { schema }: Collection): Problem[] {
+  const problems: Problem[] = [];
+  compare(data, schema, "", problems);
+  return problems;
 }
 
-/** Returns what is wrong with the data, or an empty list. */
-export function problemsWith(data: JsonObject, collection: Collection): Problem[] {
-  let validate = compiled.get(collection);
-  if (!validate) compiled.set(collection, (validate = ajv.compile(closed(collection.schema))));
-  const problems = validate(data) ? [] : toProblems(validate.errors);
-  walk(data, collection.schema, "", problems);
-  return problems.slice(0, 20);
-}
-
-function walk(value: Json, type: FieldType | undefined, path: string, problems: Problem[]) {
-  if (typeof value === "string") {
-    if (value.includes("\0")) problems.push({ path, message: "must not contain the character U+0000" });
-    if (!value.isWellFormed()) problems.push({ path, message: "must be valid Unicode" });
-  } else if (typeof value === "number") {
-    if (type?.type === "integer" && !Number.isSafeInteger(value)) problems.push({ path, message: "must be a whole number between -(2^53 - 1) and 2^53 - 1" });
-  } else if (Array.isArray(value)) {
-    value.forEach((item, i) => walk(item, type?.type === "array" ? type.items : undefined, `${path}/${i}`, problems));
-  } else if (value) {
-    for (const [name, child] of Object.entries(value)) {
-      walk(child, type?.type === "object" && Object.hasOwn(type.properties, name) ? type.properties[name] : undefined, `${path}/${name}`, problems);
+/** The small part of JSON Schema that the spec allows, plus the spec's own rules for text, whole numbers and unknown fields. */
+function compare(value: Json, type: FieldType, path: string, problems: Problem[]) {
+  const wrong = (message: string, at = path) => {
+    if (problems.length < MAX_PROBLEMS) problems.push({ path: at || "/", message });
+  };
+  switch (type.type) {
+    case "string": {
+      if (typeof value !== "string") return wrong("must be text");
+      if (value.includes("\0")) wrong("must not contain the character U+0000");
+      if (!value.isWellFormed()) wrong("must be valid Unicode");
+      const length = type.minLength === undefined && type.maxLength === undefined ? 0 : [...value].length; // counts code points
+      if (type.minLength !== undefined && length < type.minLength) wrong(`must have at least ${type.minLength} characters`);
+      if (type.maxLength !== undefined && length > type.maxLength) wrong(`must have at most ${type.maxLength} characters`);
+      if (type.enum && !type.enum.includes(value)) wrong(`must be one of ${JSON.stringify(type.enum)}`);
+      return;
     }
+    case "integer":
+    case "number":
+      if (typeof value !== "number") return wrong("must be a number");
+      if (type.type === "integer" && !Number.isSafeInteger(value)) wrong("must be a whole number between -(2^53 - 1) and 2^53 - 1");
+      if (type.minimum !== undefined && value < type.minimum) wrong(`must be at least ${type.minimum}`);
+      if (type.maximum !== undefined && value > type.maximum) wrong(`must be at most ${type.maximum}`);
+      return;
+    case "boolean":
+      if (typeof value !== "boolean") wrong("must be true or false");
+      return;
+    case "array":
+      if (!Array.isArray(value)) return wrong("must be a list");
+      if (type.minItems !== undefined && value.length < type.minItems) wrong(`must have at least ${type.minItems} items`);
+      if (type.maxItems !== undefined && value.length > type.maxItems) wrong(`must have at most ${type.maxItems} items`);
+      value.forEach((item, i) => compare(item, type.items, `${path}/${i}`, problems));
+      return;
+    case "object":
+      if (!isObject(value)) return wrong("must be an object");
+      for (const name of type.required ?? []) if (!Object.hasOwn(value, name)) wrong("is required", `${path}/${name}`);
+      for (const [name, child] of Object.entries(value)) {
+        if (Object.hasOwn(type.properties, name)) compare(child, type.properties[name]!, `${path}/${name}`, problems);
+        else wrong("is not a field in the schema", `${path}/${name}`);
+      }
   }
 }
 

@@ -1,0 +1,134 @@
+// Tests the tests. Each entry breaks one rule in a copy of the reference runtime, and that rule's tests must fail.
+import { availableParallelism } from "node:os";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { run, tests } from "@aap/conformance";
+
+type Mutant = [rule: string, what: string, file: string, from: string, to: string];
+
+const mutants: Mutant[] = [
+  ["DESC-1", "accepts any description", "description.ts", "if (!validate(value))", "if (false)"],
+  ["DESC-2", "does not list problems", "description.ts", "{ problems: toProblems(validate.errors) }", "{}"],
+  ["DESC-3", "accepts a missing entry file", "description.ts", "if (!paths.has(value.entry))", "if (false)"],
+  ["DESC-4", "accepts undefined required fields", "description.ts", "if (!own(type.properties, name))", "if (false)"],
+  ["DESC-5", "accepts optional unique fields", "description.ts", "else if (!schema.required?.includes(field))", "else if (false)"],
+  ["DESC-6", "accepts update without read", "description.ts", "if (!covers(access.read, group))", "if (false)"],
+  ["DESC-7", "accepts unique rules that reveal hidden records", "description.ts", "if (blind.length)", "if (false)"],
+  ["DESC-8", "ignores missing features", "description.ts", "if (missing.length)", "if (false)"],
+  ["DESC-9", "accepts unsafe paths", "description.ts", "if (!PATH.test(path) || path.length > 200)", "if (false)"],
+  ["DESC-9", "accepts repeated paths", "description.ts", "if (paths.has(path))", "if (false)"],
+  ["DESC-10", "changes the description", "runtime.ts", "role, description: artifact.description }", "role, description: { ...artifact.description, restricted: undefined } }"],
+  ["SES-1", "ignores unknown parameters", "params.ts", "if (!Object.hasOwn(required, name) && !Object.hasOwn(optional, name))", "if (false)"],
+  ["SES-2", "offers owner methods to artifact code", "runtime.ts", "session.artifact === undefined ? this.#owner : this.#artifact;", "session.artifact === undefined ? this.#owner : { ...this.#owner, ...this.#artifact };"],
+  ["SES-3", "remembers the role from when the artifact was opened", "runtime.ts", "return { session, person: session.person, ...this.#access(session.person, session.artifact!) };", "return ((session as any).visit ??= { session, person: session.person, ...this.#access(session.person, session.artifact!) });"],
+  ["SES-4", "does not check the limit", "runtime.ts", "if (limit < 1 || limit > 100)", "if (false)"],
+  ["SES-5", "uses the wrong error number", "errors.ts", "code: ERROR_CODES[this.data.code]", "code: -32000"],
+  ["SES-6", "reveals that a private artifact exists", "runtime.ts", "if (!role) throw notFound();", "if (!role) throw artifact ? new AapError(\"forbidden\", \"No.\") : notFound();"],
+  ["SES-7", "claims a feature that it lacks", "runtime.ts", "features: this.#features })", "features: [...this.#features, \"storage.files\"] })"],
+  ["IDN-1", "does not check the audience", "sign-in.ts", "audience: trusted.audience,", ""],
+  ["IDN-1", "does not check the signature", "sign-in.ts", "await jwtVerify(token, trusted.keys, {", "await (async (..._: any[]) => ({ payload: decodeJwt(token) }))(token, trusted.keys, {"],
+  ["IDN-2", "ignores the issuer", "database.ts", "WHERE issuer = ? AND subject = ?\", issuer, subject", "WHERE subject = ?\", subject"],
+  ["IDN-3", "gives artifact code the provider's ID", "runtime.ts", "{ id: person, name: this.#db.person(person)!.name }", "{ ...this.#db.person(person)! }"],
+  ["IDN-4", "falls back to the email address", "sign-in.ts", "usable ? name : \"Unnamed person\"", "usable ? name : String(payload[\"email\"] ?? \"Unnamed\")"],
+  ["IDN-5", "reports every person as a viewer", "runtime.ts", "name: this.#db.person(person)!.name }, role }),", "name: this.#db.person(person)!.name }, role: \"viewer\" }),"],
+  ["IDN-6", "looks up anyone", "runtime.ts", ".filter((user) => this.#db.isConnected(artifact.id, user))", ".filter((user) => this.#db.person(user))"],
+  ["STO-1", "lets data hold any field", "data.ts", "else wrong(\"is not a field in the schema\", `${path}/${name}`);", ""],
+  ["STO-2", "uses record IDs again", "runtime.ts", "id: uuidv7(), version: 1", "id: `r${this.#db.allRecords(visit.artifact.id).length}`, version: 1"],
+  ["STO-3", "starts versions at 5", "runtime.ts", "id: uuidv7(), version: 1", "id: uuidv7(), version: 5"],
+  ["STO-4", "makes the last editor the author", "runtime.ts", "version: old.version + 1, updatedBy", "version: old.version + 1, author: this.#signedIn(visit), updatedBy"],
+  ["STO-5", "does not check data on update", "runtime.ts", "checkSize(data);\n        checkData(data, collection);\n        const now = new Date().toISOString();\n        const record: StoredRecord = { ...old", "const now = new Date().toISOString();\n        const record: StoredRecord = { ...old"],
+  ["STO-6", "accepts U+0000", "data.ts", "if (value.includes(\"\\0\"))", "if (false)"],
+  ["STO-6", "accepts broken Unicode", "data.ts", "if (!value.isWellFormed())", "if (false)"],
+  ["STO-7", "accepts huge integers", "data.ts", "!Number.isSafeInteger(value)", "!Number.isInteger(value)"],
+  ["STO-8", "refuses 100,000 bytes", "data.ts", "> MAX_BYTES)", ">= MAX_BYTES)"],
+  ["STO-9", "stops at 5,000 records", "runtime.ts", "this.#changed.push({ artifact: visit.artifact.id, collection: name, author: person });", "if (((globalThis as any).made = ((globalThis as any).made ?? 0) + 1) > 5000) throw new AapError(\"limit_exceeded\", \"Full.\");"],
+  ["STO-10", "fails on unknown collections", "runtime.ts", "if (!collection) throw notFound();\n    return collection;", "if (!collection) throw new AapError(\"forbidden\", \"No.\");\n    return collection;"],
+  ["STO-11", "reveals hidden records", "runtime.ts", "if (!record || !allows(access.read, visit.role, isAuthor)) throw notFound();", "if (!record) throw notFound();\n    if (!allows(access.read, visit.role, isAuthor)) throw new AapError(\"forbidden\", \"No.\");"],
+  ["STO-12", "lists everyone's records", "database.ts", "if (q.onlyAuthor !== undefined)", "if (false)"],
+  ["STO-13", "ignores filters", "database.ts", "for (const { field, value } of q.where)", "for (const { field, value } of q.where.slice(1))"],
+  ["STO-13", "treats lte as lt", "runtime.ts", "lte: \"<=\"", "lte: \"<\""],
+  ["STO-14", "ignores case when sorting", "database.ts", "return `json_extract(data, '$.${field}')`;", "return `json_extract(data, '$.${field}') COLLATE NOCASE`;"],
+  ["STO-15", "puts missing values first", "database.ts", "const order = `${key} IS NULL, ", "const order = `${key} IS NOT NULL, "],
+  ["STO-16", "breaks ties the wrong way", "database.ts", ", id ASC`", ", id DESC`"],
+  ["STO-17", "skips ties between pages", "database.ts", "OR (${key} = ? AND id > ?) OR", "OR (${key} = ? AND id > ? AND 0) OR"],
+  ["STO-17", "accepts a cursor from another list", "runtime.ts", "if (madeFor === purpose && ", "if ("],
+  ["STO-18", "ignores retry keys", "runtime.ts", "if (retryKey !== undefined)", "if (false)"],
+  ["STO-19", "ignores unique rules on update", "runtime.ts", "record, uniqueKey(collection, old.author, data))", "record, uniqueKey(collection, old.author, old.data))"],
+  ["STO-19", "ignores unique rules", "data.ts", "if (!collection.unique)", "if (true)"],
+  ["STO-20", "replaces the whole record", "runtime.ts", "mergePatch(old.data, changes)", "mergePatch({}, changes)"],
+  ["STO-21", "accepts old versions", "runtime.ts", "if (record.version !== version)", "if (false)"],
+  ["STO-22", "deletes without checking the version", "runtime.ts", "this.#sameVersion(record, version);\n    this.#db.deleteRecord", "this.#db.deleteRecord"],
+  ["STO-23", "checks the version before permission", "runtime.ts", "if (action) {\n      this.#signedIn(visit);", "if (action) {\n      if (record.version === 1 && record.data[\"text\"] === \"mine\" && !isAuthor) throw new AapError(\"conflict\", \"\", { latest: record });\n      this.#signedIn(visit);"],
+  ["STO-24", "accepts watch without the feature", "runtime.ts", "if (!this.#features.includes(\"storage.watch\"))", "if (false)"],
+  ["STO-25", "says nothing about deletes", "runtime.ts", "this.#changed.push({ artifact, collection, author: record.author });", ""],
+  ["STO-26", "puts the author in notifications", "runtime.ts", "params: { collection: change.collection } });", "params: { collection: change.collection, author: change.author } as any });"],
+  ["STO-27", "tells people about hidden records", "runtime.ts", "if (!role || !allows(collection.access.read, role, session.person === change.author)) continue;", "if (!role) continue;"],
+  ["PER-1", "forgets that the owner is a contributor", "access.ts", "RANK[g] <= RANK[group]", "RANK[g] === RANK[group]"],
+  ["PER-1", "treats every author as allowed", "access.ts", "(isAuthor && groups.includes(\"author\"))", "isAuthor"],
+  ["PER-2", "installs artifacts as public", "database.ts", "VALUES (?, ?, 1, 0, ?, ?)", "VALUES (?, ?, 1, 1, ?, ?)"],
+  ["PER-3", "lets contributors use the owner's powers", "runtime.ts", "if (role !== \"owner\")", "if (role === \"viewer\")"],
+  ["PER-4", "goes public on update", "database.ts", "UPDATE artifacts SET revision = ?,", "UPDATE artifacts SET public = 1, revision = ?,"],
+  ["PER-5", "closes public artifacts to people without an account", "runtime.ts", "return artifact.public ? \"viewer\" : undefined;", "return artifact.public && person !== null ? \"viewer\" : undefined;"],
+  ["PER-6", "gives strangers no role in public artifacts", "runtime.ts", "return artifact.public ? \"viewer\" : undefined;", "return artifact.public && person === null ? \"viewer\" : undefined;"],
+  ["PER-7", "accepts a new role for the owner", "runtime.ts", "if (artifact.owner === user)", "if (false)"],
+  ["PER-8", "deletes on the owner surface without checking the version", "runtime.ts", "this.#delete(artifact.id, collection, record, version);\n        return {};\n      },\n    },\n\n    \"export/mine\"", "this.#delete(artifact.id, collection, record, record.version);\n        return {};\n      },\n    },\n\n    \"export/mine\""],
+  ["CHG-1", "accepts code based on an old revision", "runtime.ts", "if (artifact.revision !== baseRevision)", "if (false)"],
+  ["CHG-2", "does not check stored records", "runtime.ts", "if (problems.length) throw new AapError(\"incompatible\"", "if (false) throw new AapError(\"incompatible\""],
+  ["CHG-3", "keeps part of a refused update", "runtime.ts", "const keys = this.#fit(artifact.id, next.collections ?? {});", "this.#later = () => this.#db.updateArtifact(artifact.id, artifact.revision, next, files);\n        const keys = this.#fit(artifact.id, next.collections ?? {});\n        this.#later = undefined;"],
+  ["CHG-4", "raises record versions on a code update", "database.ts", "UPDATE records SET uniqueKey = NULL WHERE", "UPDATE records SET version = version + 1, uniqueKey = NULL WHERE"],
+  ["CHG-5", "accepts a new id", "runtime.ts", "if (next.id !== artifact.description.id)", "if (false)"],
+  ["CHG-6", "accepts looser access", "runtime.ts", "if (changes.length && ", "if (false && "],
+  ["CHG-6", "accepts any approval", "runtime.ts", "!sameChanges(changes, (approve ?? []) as LoosenedAccess[])", "!approve"],
+  ["EXP-1", "refuses exports after access is lost", "runtime.ts", "(!rows.length && !this.#roleOf(person, artifact))", "!this.#roleOf(person, artifact)"],
+  ["EXP-2", "exports everyone's records to anyone", "runtime.ts", "this.#db.allRecords(artifact.id, person)", "this.#db.allRecords(artifact.id)"],
+  ["EXP-3", "leaves author-only records out of the full export", "runtime.ts", "const rows = this.#db.allRecords(artifact.id);", "const rows = this.#db.allRecords(artifact.id, artifact.owner);"],
+  ["EXP-4", "changes records in exports", "runtime.ts", "found.map((r) => r.record)", "found.map((r) => ({ ...r.record, updatedAt: r.record.createdAt, version: 1 }))"],
+  ["EXP-5", "leaves former members out of the people list", "runtime.ts", "...rows.flatMap((r) => [r.record.author, r.record.updatedBy])", ""],
+];
+
+const packages = new URL("../packages/", import.meta.url);
+const ALSO: Record<string, [string, string][]> = {
+  "ignores unknown parameters": [["const problem = (required[name] ?? optional[name])!(value);", "const problem = (required[name] ?? optional[name])?.(value);"]],
+  "ignores retry keys": [["uniqueKey(collection, person, data), retryKey ?? null)", "uniqueKey(collection, person, data), null)"]],
+  // This break needs a write after the rollback, because a transaction protects everything inside it.
+  "keeps part of a refused update": [["  #features: string[];", "  #features: string[];\n  #later: (() => void) | undefined;"], ["const known = error instanceof AapError", "this.#later?.();\n      this.#later = undefined;\n      const known = error instanceof AapError"]],
+};
+
+async function check([rule, what, file, from, to]: Mutant, index: number): Promise<string | undefined> {
+  const folder = new URL(`.mutant-${index}/`, packages);
+  try {
+    cpSync(new URL("runtime-sqlite/", packages), folder, { recursive: true });
+    const path = new URL(`src/${file}`, folder);
+    let source = readFileSync(path, "utf8");
+    for (const [a, b] of [[from, to], ...(ALSO[what] ?? [])] as [string, string][]) {
+      if (source.split(a).length !== 2) return `${rule} "${what}": the text to change appears ${source.split(a).length - 1} times in ${file}`;
+      source = source.replace(a, () => b);
+    }
+    writeFileSync(path, source);
+    const command = [process.execPath, "--disable-warning=ExperimentalWarning", new URL("src/stdio.ts", folder).pathname, ...(rule === "STO-24" ? ["--no-watch"] : [])];
+    const report = await run(command, { only: [rule], stopAtFirst: true });
+    if (!report.failed.length) return `${rule} "${what}": NOT caught (${report.passed} tests passed)`;
+    console.log(`caught  ${rule}  ${what}\n        by "${report.failed[0]!.name}": ${report.failed[0]!.error.split("\n")[0]!.slice(0, 140)}`);
+  } catch (error) {
+    return `${rule} "${what}": the broken runtime did not start: ${error}`;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+const problems: string[] = [];
+const queue = [...mutants.entries()];
+await Promise.all(Array.from({ length: Math.max(2, availableParallelism()) }, async () => {
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const problem = await check(next[1], next[0]);
+    if (problem) problems.push(problem);
+  }
+}));
+
+const broken = new Set(mutants.map(([rule]) => rule));
+const never = [...new Set(tests.flatMap((t) => t.covers))].filter((rule) => !broken.has(rule));
+console.log(`\n${mutants.length - problems.length} of ${mutants.length} deliberate breaks were caught.`);
+if (never.length) console.log(`Rules without a deliberate break: ${never.join(", ")}`);
+if (problems.length) {
+  console.error(problems.join("\n"));
+  process.exit(1);
+}

@@ -1,4 +1,4 @@
 node_modules/
 *.db
 *.db-*
-packages/runtime-sqlite/.mutants/
+packages/.mutant-*/

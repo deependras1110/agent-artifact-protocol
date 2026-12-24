@@ -14,10 +14,17 @@ export async function run(command: string[], options: { only?: string[]; stopAtF
   const report: Report = { passed: 0, failed: [], skipped: [] };
   const h = new Harness(command);
   try {
-    await h.start();
-    const p = await person(h);
-    const { artifact } = await p.call("artifacts/install", { description: describe(), files: FILES });
-    const { features } = await (await p.open(artifact)).call("runtime/info", {});
+    let features: string[];
+    try {
+      await h.start();
+      const p = await person(h);
+      const { artifact } = await p.call("artifacts/install", { description: describe(), files: FILES });
+      features = (await (await p.open(artifact)).call("runtime/info", {})).features;
+    } catch (error) {
+      report.failed.push({ name: "setting up: sign in, install, open and ask who is there", covers: [], error: String(error) });
+      log(`FAIL  setting up\n      ${error}`);
+      return report;
+    }
 
     for (const test of tests) {
       if (options.only && !test.covers.some((id) => options.only!.includes(id))) continue;
