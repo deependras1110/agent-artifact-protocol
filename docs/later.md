@@ -23,6 +23,7 @@ Good ideas that version one does not need. Nothing here is promised.
 
 ## Artifacts
 - Undoing the deletion of an artifact
+- Keeping earlier versions of the code, and going back to one
 - Telling people before an artifact they wrote in is deleted
 - Network access to declared addresses
 - Outside services that need keys, with the runtime holding the keys
@@ -30,7 +31,9 @@ Good ideas that version one does not need. Nothing here is promised.
 - Icons and other web app manifest fields
 
 ## Project
-- An MCP server
+- The MCP server at a web address, with OAuth, so that AIs in a browser can use it
+- Letting an AI read and add records, if the owner allows it
+- Letting an AI see an artifact on screen, and its errors, before the person opens it
 - Opening an artifact with one command, and again after each edit
 - A check that finds code that a runtime will block, such as a script from a CDN
 - Making TypeScript types from an artifact's description

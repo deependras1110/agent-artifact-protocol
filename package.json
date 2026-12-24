@@ -17,12 +17,14 @@
     "test:conformance": "node packages/conformance/src/cli.ts -- node --disable-warning=ExperimentalWarning packages/runtime-sqlite/src/stdio.ts && node packages/conformance/src/cli.ts --only STO-24,SES-7,DESC-8 -- node --disable-warning=ExperimentalWarning packages/runtime-sqlite/src/stdio.ts --no-watch",
     "test:mutants": "node scripts/mutants.ts",
     "check:coverage": "node scripts/check-coverage.ts",
-    "test": "npm run typecheck && npm run check:coverage && npm run build:sdk -- --check && npm run test:examples && npm run test:runtime && npm run test:sdk && npm run test:conformance",
-    "test:host": "node --disable-warning=ExperimentalWarning --test packages/host/test/*.test.ts",
+    "test": "npm run typecheck && npm run check:coverage && npm run build:sdk -- --check && npm run test:examples && npm run test:runtime && npm run test:sdk && npm run test:mcp && npm run test:conformance",
+    "test:host": "node --disable-warning=ExperimentalWarning --test packages/host/test/*.test.ts packages/mcp/test/browser/*.test.ts",
     "test:browser": "node packages/conformance/src/cli.ts --browser \"${AAP_BROWSER:-/usr/bin/google-chrome}\" -- node --disable-warning=ExperimentalWarning packages/host/src/stdio.ts",
     "artifact": "node --disable-warning=ExperimentalWarning packages/create/src/main.ts",
     "build:sdk": "node scripts/build-sdk.ts",
-    "test:sdk": "node --disable-warning=ExperimentalWarning --test packages/sdk/test/*.test.ts packages/create/test/*.test.ts"
+    "test:sdk": "node --disable-warning=ExperimentalWarning --test packages/sdk/test/*.test.ts packages/create/test/*.test.ts",
+    "test:mcp": "node --disable-warning=ExperimentalWarning --test packages/mcp/test/*.test.ts",
+    "mcp": "node --disable-warning=ExperimentalWarning packages/mcp/src/main.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
