@@ -1,0 +1,49 @@
+{
+  "reason": "A field in `unique` must be text, a whole number or true/false.",
+  "caughtBy": "rule",
+  "rule": "DESC-5",
+  "description": {
+    "aap": "0.1",
+    "id": "test-artifact",
+    "name": "Test",
+    "version": "0.1.0",
+    "entry": "index.html",
+    "collections": {
+      "notes": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "list": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 5
+              }
+            }
+          },
+          "required": [
+            "list"
+          ]
+        },
+        "access": {
+          "read": [
+            "viewer"
+          ],
+          "create": [
+            "contributor"
+          ],
+          "update": [
+            "author"
+          ],
+          "delete": [
+            "author"
+          ]
+        },
+        "unique": [
+          "$author",
+          "list"
+        ]
+      }
+    }
+  }
+}

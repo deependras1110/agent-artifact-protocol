@@ -1,0 +1,39 @@
+{
+  "reason": "Only a small part of JSON Schema is allowed, so that every runtime can support it.",
+  "caughtBy": "schema",
+  "rule": "DESC-1",
+  "description": {
+    "aap": "0.1",
+    "id": "test-artifact",
+    "name": "Test",
+    "version": "0.1.0",
+    "entry": "index.html",
+    "collections": {
+      "notes": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string",
+              "pattern": "^x"
+            }
+          }
+        },
+        "access": {
+          "read": [
+            "viewer"
+          ],
+          "create": [
+            "contributor"
+          ],
+          "update": [
+            "author"
+          ],
+          "delete": [
+            "author"
+          ]
+        }
+      }
+    }
+  }
+}

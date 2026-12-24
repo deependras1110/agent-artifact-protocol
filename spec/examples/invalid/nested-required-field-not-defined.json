@@ -1,0 +1,47 @@
+{
+  "reason": "The same rule applies inside nested objects.",
+  "caughtBy": "rule",
+  "rule": "DESC-4",
+  "description": {
+    "aap": "0.1",
+    "id": "test-artifact",
+    "name": "Test",
+    "version": "0.1.0",
+    "entry": "index.html",
+    "collections": {
+      "notes": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "o": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "string",
+                  "maxLength": 5
+                }
+              },
+              "required": [
+                "b"
+              ]
+            }
+          }
+        },
+        "access": {
+          "read": [
+            "viewer"
+          ],
+          "create": [
+            "contributor"
+          ],
+          "update": [
+            "author"
+          ],
+          "delete": [
+            "author"
+          ]
+        }
+      }
+    }
+  }
+}

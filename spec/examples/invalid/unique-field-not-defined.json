@@ -1,0 +1,61 @@
+{
+  "reason": "`unique` names a field that does not exist.",
+  "caughtBy": "rule",
+  "rule": "DESC-5",
+  "description": {
+    "aap": "0.1",
+    "id": "test-artifact",
+    "name": "Test",
+    "version": "0.1.0",
+    "entry": "index.html",
+    "collections": {
+      "notes": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "n": {
+              "type": "integer"
+            },
+            "list": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 5
+              }
+            }
+          },
+          "required": [
+            "text",
+            "n"
+          ]
+        },
+        "access": {
+          "read": [
+            "viewer"
+          ],
+          "create": [
+            "contributor"
+          ],
+          "update": [
+            "author"
+          ],
+          "delete": [
+            "author"
+          ]
+        },
+        "unique": [
+          "$author",
+          "day"
+        ]
+      }
+    }
+  }
+}

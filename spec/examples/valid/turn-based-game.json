@@ -1,0 +1,59 @@
+{
+  "aap": "0.1",
+  "id": "four-in-a-row",
+  "name": "Four in a row",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "madeBy": [
+    {
+      "type": "agent",
+      "name": "ChatGPT"
+    },
+    {
+      "type": "person",
+      "name": "Sam"
+    }
+  ],
+  "requires": [
+    "storage.watch"
+  ],
+  "collections": {
+    "games": {
+      "description": "The whole board is one record, so a move is saved in one step.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "moves": {
+            "type": "array",
+            "maxItems": 42,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            }
+          },
+          "finished": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "moves"
+        ]
+      },
+      "access": {
+        "read": [
+          "viewer"
+        ],
+        "create": [
+          "contributor"
+        ],
+        "update": [
+          "contributor"
+        ],
+        "delete": [
+          "owner"
+        ]
+      }
+    }
+  }
+}

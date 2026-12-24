@@ -1,0 +1,38 @@
+{
+  "reason": "`null` cannot be stored. Leave the field out instead.",
+  "caughtBy": "schema",
+  "rule": "DESC-1",
+  "description": {
+    "aap": "0.1",
+    "id": "test-artifact",
+    "name": "Test",
+    "version": "0.1.0",
+    "entry": "index.html",
+    "collections": {
+      "notes": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "null"
+            }
+          }
+        },
+        "access": {
+          "read": [
+            "viewer"
+          ],
+          "create": [
+            "contributor"
+          ],
+          "update": [
+            "author"
+          ],
+          "delete": [
+            "author"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "reason": "A path cannot leave the artifact's own files.",
+  "caughtBy": "schema",
+  "rule": "DESC-1",
+  "description": {
+    "aap": "0.1",
+    "id": "a",
+    "name": "A",
+    "version": "0.1.0",
+    "entry": "../secrets.html"
+  }
+}

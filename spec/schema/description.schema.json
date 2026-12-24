@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:aap:0.1:description",
+  "title": "AAP artifact description",
+  "type": "object",
+  "required": [
+    "aap",
+    "id",
+    "name",
+    "version",
+    "entry"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": true
+  },
+  "properties": {
+    "aap": {
+      "const": "0.1",
+      "description": "The version of the AAP spec that this file follows."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64,
+      "description": "The builder's short name for the artifact. Not unique across runtimes."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "description": "The builder's label. The runtime keeps its own revision number."
+    },
+    "madeBy": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "agent",
+              "person",
+              "tool"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "description": "Who made it. An unproven claim."
+    },
+    "entry": {
+      "$ref": "#/$defs/path",
+      "description": "The file to open first."
+    },
+    "restricted": {
+      "type": "boolean",
+      "description": "True if the owner does not want code or other people's records copied."
+    },
+    "requires": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][A-Za-z0-9.]{0,63}$"
+      },
+      "description": "Optional runtime features that the artifact cannot work without."
+    },
+    "collections": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/collection"
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^(?!.*(^|/)\\.{1,2}(/|$))[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+    },
+    "collection": {
+      "type": "object",
+      "required": [
+        "schema",
+        "access"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "schema": {
+          "$ref": "#/$defs/objectType"
+        },
+        "unique": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "anyOf": [
+              {
+                "const": "$author"
+              },
+              {
+                "$ref": "#/$defs/name"
+              }
+            ]
+          }
+        },
+        "access": {
+          "type": "object",
+          "required": [
+            "read",
+            "create",
+            "update",
+            "delete"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "read": {
+              "$ref": "#/$defs/groups"
+            },
+            "create": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "viewer",
+                  "contributor",
+                  "owner"
+                ]
+              }
+            },
+            "update": {
+              "$ref": "#/$defs/groups"
+            },
+            "delete": {
+              "$ref": "#/$defs/groups"
+            }
+          }
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "viewer",
+          "contributor",
+          "owner",
+          "author"
+        ]
+      }
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "type": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "$ref": "#/$defs/stringType"
+        },
+        {
+          "$ref": "#/$defs/numberType"
+        },
+        {
+          "$ref": "#/$defs/booleanType"
+        },
+        {
+          "$ref": "#/$defs/arrayType"
+        },
+        {
+          "$ref": "#/$defs/objectType"
+        }
+      ]
+    },
+    "stringType": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "string"
+        },
+        "description": {
+          "$ref": "#/$defs/note"
+        },
+        "deprecated": {
+          "type": "boolean"
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "enum": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "numberType": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "number",
+            "integer"
+          ]
+        },
+        "description": {
+          "$ref": "#/$defs/note"
+        },
+        "deprecated": {
+          "type": "boolean"
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        }
+      }
+    },
+    "booleanType": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "boolean"
+        },
+        "description": {
+          "$ref": "#/$defs/note"
+        },
+        "deprecated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "arrayType": {
+      "type": "object",
+      "required": [
+        "type",
+        "items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "array"
+        },
+        "description": {
+          "$ref": "#/$defs/note"
+        },
+        "deprecated": {
+          "type": "boolean"
+        },
+        "items": {
+          "$ref": "#/$defs/type"
+        },
+        "minItems": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxItems": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "objectType": {
+      "type": "object",
+      "required": [
+        "type",
+        "properties"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "object"
+        },
+        "description": {
+          "$ref": "#/$defs/note"
+        },
+        "deprecated": {
+          "type": "boolean"
+        },
+        "properties": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/type"
+          }
+        },
+        "required": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        }
+      }
+    }
+  }
+}

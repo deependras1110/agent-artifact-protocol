@@ -1,0 +1,12 @@
+{
+  "reason": "The id may only use lowercase letters, digits and single hyphens.",
+  "caughtBy": "schema",
+  "rule": "DESC-1",
+  "description": {
+    "aap": "0.1",
+    "id": "My Artifact!",
+    "name": "A",
+    "version": "0.1.0",
+    "entry": "index.html"
+  }
+}

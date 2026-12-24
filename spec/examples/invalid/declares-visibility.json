@@ -1,0 +1,13 @@
+{
+  "reason": "The description cannot set who sees the artifact. Only the owner can, through the runtime.",
+  "caughtBy": "schema",
+  "rule": "DESC-1",
+  "description": {
+    "aap": "0.1",
+    "id": "a",
+    "name": "A",
+    "version": "0.1.0",
+    "entry": "index.html",
+    "visibility": "public"
+  }
+}

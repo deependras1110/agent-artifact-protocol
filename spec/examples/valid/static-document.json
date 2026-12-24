@@ -1,0 +1,7 @@
+{
+  "aap": "0.1",
+  "id": "lease-summary",
+  "name": "Lease summary",
+  "version": "0.1.0",
+  "entry": "index.html"
+}

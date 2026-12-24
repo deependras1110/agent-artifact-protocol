@@ -1,0 +1,86 @@
+{
+  "aap": "0.1",
+  "id": "lunch-poll",
+  "name": "Lunch poll",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "restricted": true,
+  "x-theme": "green",
+  "collections": {
+    "polls": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "choices": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "question",
+          "choices"
+        ]
+      },
+      "access": {
+        "read": [
+          "viewer"
+        ],
+        "create": [
+          "owner"
+        ],
+        "update": [
+          "owner"
+        ],
+        "delete": [
+          "owner"
+        ]
+      }
+    },
+    "votes": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "pollId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "choice": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "pollId",
+          "choice"
+        ]
+      },
+      "unique": [
+        "$author",
+        "pollId"
+      ],
+      "access": {
+        "read": [
+          "author"
+        ],
+        "create": [
+          "viewer"
+        ],
+        "update": [
+          "author"
+        ],
+        "delete": [
+          "author"
+        ]
+      }
+    }
+  }
+}

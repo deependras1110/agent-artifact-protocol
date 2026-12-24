@@ -1,0 +1,57 @@
+{
+  "reason": "An author who becomes a viewer could delete a record they cannot read.",
+  "caughtBy": "rule",
+  "rule": "DESC-6",
+  "description": {
+    "aap": "0.1",
+    "id": "test-artifact",
+    "name": "Test",
+    "version": "0.1.0",
+    "entry": "index.html",
+    "collections": {
+      "notes": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "n": {
+              "type": "integer"
+            },
+            "list": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 5
+              }
+            }
+          },
+          "required": [
+            "text",
+            "n"
+          ]
+        },
+        "access": {
+          "read": [
+            "contributor"
+          ],
+          "create": [
+            "contributor"
+          ],
+          "update": [
+            "contributor"
+          ],
+          "delete": [
+            "author"
+          ]
+        }
+      }
+    }
+  }
+}

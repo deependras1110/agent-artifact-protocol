@@ -1,0 +1,88 @@
+{
+  "aap": "0.1",
+  "id": "purchase-requests",
+  "name": "Purchase requests",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "collections": {
+    "requests": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "cents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "supplier": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "urgent": {
+                "type": "boolean"
+              }
+            }
+          },
+          "oldCode": {
+            "type": "string",
+            "maxLength": 20,
+            "deprecated": true
+          }
+        },
+        "required": [
+          "item",
+          "cents"
+        ]
+      },
+      "access": {
+        "read": [
+          "viewer"
+        ],
+        "create": [
+          "contributor"
+        ],
+        "update": [
+          "author"
+        ],
+        "delete": []
+      }
+    },
+    "approvals": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "approved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requestId",
+          "approved"
+        ]
+      },
+      "unique": [
+        "requestId"
+      ],
+      "access": {
+        "read": [
+          "viewer"
+        ],
+        "create": [
+          "owner"
+        ],
+        "update": [],
+        "delete": []
+      }
+    }
+  }
+}

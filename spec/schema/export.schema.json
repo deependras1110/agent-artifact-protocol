@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:aap:0.1:export",
+  "title": "AAP export",
+  "type": "object",
+  "required": [
+    "aapExport",
+    "scope",
+    "exportedAt",
+    "artifact",
+    "records"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "aapExport": {
+      "const": "0.1"
+    },
+    "scope": {
+      "enum": [
+        "mine",
+        "all"
+      ]
+    },
+    "exportedAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "artifact": {
+      "type": "object",
+      "required": [
+        "artifact",
+        "id",
+        "name",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "description": {
+      "$ref": "urn:aap:0.1:description"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/file"
+      }
+    },
+    "sharing": {
+      "type": "object",
+      "required": [
+        "owner",
+        "public",
+        "members"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "owner": {
+          "type": "string"
+        },
+        "public": {
+          "type": "boolean"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "user",
+              "role"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "user": {
+                "type": "string"
+              },
+              "role": {
+                "enum": [
+                  "viewer",
+                  "contributor"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The sign-in provider. Absent for a local account."
+          },
+          "subject": {
+            "type": "string",
+            "description": "The person's ID at that provider."
+          }
+        }
+      }
+    },
+    "records": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "urn:aap:0.1:record"
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "scope": {
+        "const": "all"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "revision",
+      "description",
+      "files",
+      "sharing",
+      "people"
+    ]
+  },
+  "else": {
+    "properties": {
+      "revision": false,
+      "description": false,
+      "files": false,
+      "sharing": false,
+      "people": false
+    }
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "base64": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "required": [
+            "base64"
+          ]
+        }
+      ]
+    }
+  }
+}

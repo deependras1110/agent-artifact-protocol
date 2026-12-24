@@ -1,0 +1,12 @@
+{
+  "reason": "The spec version is not one that this schema describes.",
+  "caughtBy": "schema",
+  "rule": "DESC-1",
+  "description": {
+    "aap": "9.0",
+    "id": "a",
+    "name": "A",
+    "version": "0.1.0",
+    "entry": "index.html"
+  }
+}

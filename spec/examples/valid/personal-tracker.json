@@ -1,0 +1,54 @@
+{
+  "aap": "0.1",
+  "id": "weight-log",
+  "name": "Weight log",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "requires": [],
+  "collections": {
+    "entries": {
+      "description": "One entry per person per day. Hidden from other users.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "maxLength": 10,
+            "description": "Local date, as YYYY-MM-DD, so that text order is date order."
+          },
+          "grams": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "day",
+          "grams"
+        ]
+      },
+      "unique": [
+        "$author",
+        "day"
+      ],
+      "access": {
+        "read": [
+          "author"
+        ],
+        "create": [
+          "contributor"
+        ],
+        "update": [
+          "author"
+        ],
+        "delete": [
+          "author"
+        ]
+      }
+    }
+  }
+}
