@@ -2,7 +2,7 @@
 
 An open standard for how artifacts made by AI (documents, games, small apps) are described, run, stored, secured and shared.
 
-Status: version 0.1, a draft. Nothing is stable or published yet.
+Status: version 0.1, a draft. Nothing is stable yet, and no packages are published.
 
 | Where | What |
 | --- | --- |
