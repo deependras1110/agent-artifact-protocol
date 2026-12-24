@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test:examples": "node --test scripts/examples.test.ts",
     "test:runtime": "node --disable-warning=ExperimentalWarning --test packages/runtime-sqlite/test/*.test.ts",
-    "test:conformance": "node packages/conformance/src/cli.ts -- node --disable-warning=ExperimentalWarning packages/runtime-sqlite/src/stdio.ts",
+    "test:conformance": "node packages/conformance/src/cli.ts -- node --disable-warning=ExperimentalWarning packages/runtime-sqlite/src/stdio.ts && node packages/conformance/src/cli.ts --only STO-24,SES-7,DESC-8 -- node --disable-warning=ExperimentalWarning packages/runtime-sqlite/src/stdio.ts --no-watch",
     "test:mutants": "node scripts/mutants.ts",
     "check:coverage": "node scripts/check-coverage.ts",
     "test": "npm run typecheck && npm run check:coverage && npm run test:examples && npm run test:runtime && npm run test:conformance"

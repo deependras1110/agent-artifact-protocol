@@ -251,7 +251,7 @@ Records that point to a deleted record are not deleted. The artifact has to cope
 
 ### Order of checks
 
-- **STO-23** For update and delete, the runtime MUST check in this order: whether the person may read the record (`not_found`), whether they may change it (`forbidden`), then the version (`conflict`).
+- **STO-23** For update and delete, the runtime MUST check in this order: whether the person may read the record (`not_found`), whether they may change it (`forbidden`), the version (`conflict`), then the new data (`invalid_record`, `duplicate`).
 
 ### `storage/watch`
 
@@ -308,7 +308,7 @@ Each role includes the ones above it in this table. `author` is not a role. An e
 - **CHG-3** A refused update MUST change nothing.
 - **CHG-4** A successful update MUST leave every stored record exactly as it was.
 - **CHG-5** An update MUST NOT change the description's `id`. The runtime refuses it with `incompatible`.
-- **CHG-6** If an update lets a new group do something in an existing collection, the runtime MUST refuse it with `approval_required`. `changes` lists each `collection`, `action` and the `groups` added. The update succeeds only if `approve` holds the same list.
+- **CHG-6** If an update lets a new group do something in an existing collection, the runtime MUST refuse it with `approval_required`. `changes` lists each `collection`, `action` and the `groups` added. The update succeeds only if `approve` holds the same list. If nothing gets looser, `approve` is ignored.
 
 A tool that sends `approve` SHOULD first show the list to the owner and get their agreement.
 
