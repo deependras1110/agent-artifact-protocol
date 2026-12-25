@@ -15,14 +15,16 @@ To change an artifact, call `get_artifact` first, then `update_artifact`. Stored
 
 - Never remove or rename a field or collection that is in use, and never make a new field required. Mark an old field with `"deprecated": true`.
 - Keep `id` the same. Raise `version`.
-- If the change gives more people access to existing records, the owner has to approve it on a page in their browser. You cannot do it for them.
+- If the person asks for a change that gives more people access to existing records, send it with `update_artifact` as usual. Nothing changes yet. You get a link that contains `/approve/`. Give the person that exact link, and say what gets looser. Only they can approve it, on that page. Do not say that the change is made.
+
+An app that you run in may have its own safety checks, and may refuse a call before it gets here. Then you get no reply from this server, and no change is waiting. Tell the person that the app refused it, not the artifact or its server, and what reason it gave. Do not try to get around it.
 
 You can create and change artifacts, but not share, publish or delete them, or read what people stored in them. The owner does that on the artifact's page, under "Share and manage".
 
 ## aap.json
 
 - `id`: lower-case letters, digits and hyphens. `name`: for people. `version`: your own label, such as `0.1.0`. `entry`: the file to open first.
-- `madeBy`: add yourself, such as `[{ "type": "agent", "name": "Claude" }]`. Keep the names that are already there.
+- `madeBy`: who made it, such as `[{ "type": "agent", "name": "Claude" }]`. The name that you send as `made_by` is added for you. Keep the names that are already there.
 - `collections`: each has a `schema`, `access`, and sometimes `unique`.
 
 `access` lists the groups that may `read`, `create`, `update` and `delete`. All four are needed, and an empty list means nobody.

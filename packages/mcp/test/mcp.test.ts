@@ -35,7 +35,8 @@ async function connect(db: string, port: number, mode: "legacy" | "auto" = "lega
   }));
   open.push(client);
   const use = async (name: string, args: Record<string, unknown> = {}) => {
-    const result: any = await client.callTool({ name, arguments: args });
+    const maker = name === "create_artifact" || name === "update_artifact" ? { made_by: "Claude" } : {};
+    const result: any = await client.callTool({ name, arguments: { ...maker, ...args } });
     return { failed: result.isError === true, text: result.content.map((c: any) => c.text).join("\n") as string };
   };
   const create = async (files = starter) => {
@@ -107,6 +108,28 @@ test("mistakes are explained, and change nothing", async () => {
   assert.match((await use("update_artifact", { artifact, base_revision: 7, remove: ["style.css"] })).text, /now at revision 1/);
   assert.match((await use("get_artifact", { artifact })).text, /^Revision 1\./);
   for (const tool of ["get_artifact", "update_artifact"]) assert.ok((await use(tool, { artifact: "nope", base_revision: 1, remove: ["x"] })).failed);
+});
+
+test("every AI that makes or changes an artifact is named in it, once", async () => {
+  const { client, use, create } = await connect("makers.db", await freePort());
+  const makers = async (artifact: string) => JSON.parse((await use("get_artifact", { artifact, paths: ["aap.json"] })).text.split("----- aap.json -----\n")[1]!).madeBy;
+  const [claude, chatgpt] = ["Claude", "ChatGPT"].map((name) => ({ type: "agent", name }));
+  const artifact = await create();
+  assert.deepEqual(await makers(artifact), [claude]);
+  const change = (base_revision: number, made_by: string) => use("update_artifact", { artifact, base_revision, made_by, write: [{ path: "a.txt", text: `${base_revision}` }] });
+  for (const [i, name] of ["ChatGPT", "chatgpt ", "Claude"].entries()) assert.ok(!(await change(i + 1, name)).failed);
+  assert.deepEqual(await makers(artifact), [claude, chatgpt]);
+
+  // An AI that leaves out its name is told so.
+  const nameless: any = await client.callTool({ name: "create_artifact", arguments: { files: starter } });
+  assert.ok(nameless.isError);
+  assert.match(nameless.content[0].text, /made_by/);
+
+  // A full list does not block a change, and a wrong one is explained.
+  const withMakers = (madeBy: unknown) => starter.map((f) => (f.path === "aap.json" ? { ...f, text: JSON.stringify({ ...JSON.parse(f.text), madeBy }) } : f));
+  const full = Array.from({ length: 20 }, (_, i) => ({ type: "person", name: `Person ${i}` }));
+  assert.deepEqual(await makers(await create(withMakers(full))), full);
+  for (const wrong of ["Claude", [null], [{ type: "agent", name: 5 }]]) assert.match((await use("create_artifact", { files: withMakers(wrong) })).text, /madeBy/);
 });
 
 test("a plain document does not get the SDK", async () => {

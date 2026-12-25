@@ -3,6 +3,9 @@ import type { ArtifactFile, Description } from "@aap/interface";
 
 export const DESCRIPTION = "aap.json";
 
+/** The limit in the description's schema. */
+const MAX_MAKERS = 20;
+
 /** Something that the AI can fix. */
 export class Mistake extends Error {}
 
@@ -27,6 +30,14 @@ export function split(files: ArtifactFile[]): { description: Description; files:
   // The runtime checks everything else.
   if (typeof description !== "object" || description === null || Array.isArray(description)) throw new Mistake(`${DESCRIPTION} must hold a JSON object.`);
   return { description, files: files.filter((file) => file.path !== DESCRIPTION) };
+}
+
+/** Adds the AI to the artifact's makers, unless it is there already. */
+export function credit(description: Description, name: string): Description {
+  const { madeBy = [] } = description;
+  // The runtime reports a list that is not valid. A full list must not block a change.
+  if (!Array.isArray(madeBy) || madeBy.length >= MAX_MAKERS || madeBy.some((maker) => maker?.name?.toLowerCase?.() === name.toLowerCase())) return description;
+  return { ...description, madeBy: [...madeBy, { type: "agent", name }] };
 }
 
 /** Applies all changes, or none if one of them does not fit. */

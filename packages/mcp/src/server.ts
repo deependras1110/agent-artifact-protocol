@@ -4,7 +4,7 @@ import type { ArtifactFile, OwnerMethods } from "@aap/interface";
 import { AapError, type Runtime } from "@aap/runtime-sqlite";
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
-import { change, DESCRIPTION, describe, Mistake, split } from "./files.ts";
+import { change, credit, DESCRIPTION, describe, Mistake, split } from "./files.ts";
 import { guide, sdk } from "./guide.ts";
 
 const SDK = "sdk.js";
@@ -67,6 +67,12 @@ export function createServer({ runtime, session, url }: Options): McpServer {
   }
 
   const artifact = z.string().describe("The artifact's ID, from create_artifact or list_artifacts");
+  const madeBy = z.string().trim().min(1).max(100).describe("Your own name, such as Claude or ChatGPT, without a version. It is added to madeBy in aap.json if it is not there yet");
+  /** What the runtime needs to install or update, with the AI among the makers. */
+  function parts(files: ArtifactFile[], maker: string) {
+    const { description, files: others } = split(withSdk(files));
+    return { description: credit(description, maker), files: others };
+  }
   const file = z.object({ path: z.string().describe("Such as index.html or images/logo.svg"), text: z.string() });
 
   server.registerTool("read_guide", {
@@ -80,10 +86,10 @@ export function createServer({ runtime, session, url }: Options): McpServer {
     description:
       "Installs a new artifact from its files and returns a link. Only the person can open it until they share it. " +
       "Send every file, including aap.json. Leave out sdk.js, because the newest one is added if your code imports it.",
-    inputSchema: z.object({ files: z.array(file) }),
+    inputSchema: z.object({ made_by: madeBy, files: z.array(file) }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, ({ files }) => answer(async () => {
-    const made = call("artifacts/install", split(withSdk(files)));
+  }, ({ made_by: maker, files }) => answer(async () => {
+    const made = call("artifacts/install", parts(files, maker));
     return say(`Created. Artifact ID: ${made.artifact}, revision ${made.revision}.\n${await link(made.artifact)}\nThe code has not been run. Ask the person to open it and tell you if something is wrong.`);
   }));
 
@@ -116,20 +122,22 @@ export function createServer({ runtime, session, url }: Options): McpServer {
     title: "Change an artifact's files",
     description:
       "Changes files of an artifact that the person owns. Files that you do not name stay as they are, and so does everything people stored. The old files are not kept. " +
-      "Use edit for small changes and write for new or rewritten files. All changes are made together, or none.",
+      "Use edit for small changes and write for new or rewritten files. All changes are made together, or none. " +
+      "If a change gives more people access to existing records, nothing changes yet: it waits until the person approves it on a page in their browser, and you get the link to that page.",
     inputSchema: z.object({
       artifact,
+      made_by: madeBy,
       base_revision: z.number().int().describe("The revision that you read with get_artifact, or that the last change returned"),
       write: z.array(file).default([]).describe("Files to add or replace"),
       edit: z.array(z.object({ path: z.string(), old_text: z.string().min(1).describe("Must be in the file exactly once"), new_text: z.string() })).default([]).describe("Text to replace, in this order"),
       remove: z.array(z.string()).default([]).describe("Paths of files to remove"),
     }),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-  }, ({ artifact, base_revision: baseRevision, ...changes }) => answer(async () => {
+  }, ({ artifact, made_by: maker, base_revision: baseRevision, ...changes }) => answer(async () => {
     if (!changes.write.length && !changes.edit.length && !changes.remove.length) throw new Mistake("Name at least one change in write, edit or remove.");
     const { revision, files } = load(artifact);
     if (revision !== baseRevision) throw new Mistake(`The artifact is now at revision ${revision}, so someone changed it after you read it. Call get_artifact and make your change again. Nothing was changed.`);
-    const next = { artifact, baseRevision, ...split(withSdk(change(files, changes))) };
+    const next = { artifact, baseRevision, ...parts(change(files, changes), maker) };
     try {
       const updated = call("artifacts/update", next);
       return say(`Updated to revision ${updated.revision}. Stored records were not changed.\n${await link(artifact)}\nAnyone who has it open must reload the page. The new code has not been run.`);
