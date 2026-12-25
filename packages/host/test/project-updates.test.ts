@@ -45,7 +45,7 @@ test("a team posts updates and comments, and nobody's work is lost", async () =>
   assert.equal((await ben.page.goto(url))!.status(), 404, "private until shared");
   await ann.page.getByRole("button", { name: "Share and manage" }).click();
   for (const [who, role] of [[ben, "contributor"], [cy, "contributor"], [dee, "viewer"]] as const) {
-    await ann.page.getByLabel("User ID").fill(who.id);
+    await ann.page.getByLabel("The other person's user ID").fill(who.id);
     await ann.page.getByLabel("Role").selectOption(role);
     await ann.page.getByRole("button", { name: "Share", exact: true }).click();
     await ann.page.locator("#members li", { hasText: `Example, ${role}` }).filter({ hasText: who === ben ? "Ben" : who === cy ? "Cy" : "Dee" }).waitFor();

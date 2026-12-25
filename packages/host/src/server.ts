@@ -152,6 +152,7 @@ export class Host {
         case "GET /callback": return await this.#callback(request, url, response);
         case "POST /sign-out": return this.#signOut(request, response);
         case "GET /a": return this.#open(request, second, response);
+        case "GET /waiting": return this.#waiting(request, second, response);
         case "GET /approve": return this.#proposal(request, second, response);
         case "POST /approve": return await this.#decide(request, second, response);
         case "GET /about": return void response.writeHead(200, { "content-type": TYPES["json"] }).end(JSON.stringify({ aapHost: true, data: this.#data }));
@@ -301,12 +302,17 @@ export class Host {
     this.#redirect(response, `/a/${ticket.artifact}`);
   }
 
+  /** A message for someone who is not signed in. */
+  #signInPage(title: string, text: string, signIn: string) {
+    return messagePage(title, text, { href: signIn, local: this.#local });
+  }
+
   // ---- Showing artifacts ----
 
   #home(request: IncomingMessage, response: ServerResponse) {
     const login = this.#login(request);
-    if (!login) return this.#page(response, 200, messagePage("Artifacts", "Sign in to see your artifacts.", "/sign-in"));
-    this.#page(response, 200, homePage(this.runtime.personOf(login.session), this.runtime.installed(login.session)));
+    if (!login) return this.#page(response, 200, this.#signInPage("Artifacts", "Sign in to see your artifacts.", "/sign-in"));
+    this.#page(response, 200, homePage(this.runtime.personOf(login.session), this.runtime.installed(login.session), this.#local));
   }
 
   #open(request: IncomingMessage, artifact: string, response: ServerResponse) {
@@ -317,8 +323,8 @@ export class Host {
       session = this.runtime.open(login?.session ?? null, artifact);
     } catch (error) {
       if (!(error instanceof AapError)) throw error;
-      const next = `/sign-in?next=/a/${artifact}`;
-      return this.#page(response, 404, messagePage("Not found", "This artifact does not exist, or you do not have access to it.", login ? undefined : next));
+      const text = "This artifact does not exist, or you do not have access to it.";
+      return this.#page(response, 404, login ? messagePage("Not found", text) : this.#signInPage("Not found", text, `/sign-in?next=/a/${artifact}`));
     }
     const token = random();
     const run: Run = { session, login: loginId };
@@ -326,7 +332,7 @@ export class Host {
     this.#runOf.set(session, run);
     this.#endRunLater(token, run);
     const { name, entry, role } = this.runtime.opened(session);
-    this.#page(response, 200, artifactPage({ name, entry, role, artifact, token, signedIn: login !== undefined }), `${this.url}/run/${token}/`);
+    this.#page(response, 200, artifactPage({ name, entry, role, artifact, token, signedIn: login !== undefined, local: this.#local }), `${this.url}/run/${token}/`);
   }
 
   // ---- Changes that wait for the owner ----
@@ -342,12 +348,20 @@ export class Host {
     }
   }
 
+  /** Tells the owner's page whether a change waits, so that it can show a notice. */
+  #waiting(request: IncomingMessage, artifact: string, response: ServerResponse) {
+    const waiting = this.#asOwner(this.#login(request), (session) => this.runtime.proposed(session, artifact)) !== undefined;
+    response.writeHead(200, { "content-type": TYPES["json"] }).end(JSON.stringify({ waiting }));
+  }
+
   #proposal(request: IncomingMessage, artifact: string, response: ServerResponse) {
     const login = this.#login(request);
     const proposal = this.#asOwner(login, (session) => this.runtime.proposed(session, artifact));
     if (proposal) return this.#page(response, 200, approvePage({ artifact, ...proposal }));
     const next = /^[A-Za-z0-9-]+$/.test(artifact) ? `/sign-in?next=/approve/${artifact}` : "/sign-in";
-    this.#page(response, 404, messagePage("Nothing to approve", login ? "No change is waiting for you here. It may have been approved or replaced already." : "Sign in to see whether a change is waiting for you.", login ? undefined : next));
+    this.#page(response, 404, login
+      ? messagePage("Nothing to approve", "No change is waiting for you here. It may have been approved or replaced already.")
+      : this.#signInPage("Nothing to approve", "Sign in to see whether a change is waiting for you.", next));
   }
 
   async #decide(request: IncomingMessage, artifact: string, response: ServerResponse) {

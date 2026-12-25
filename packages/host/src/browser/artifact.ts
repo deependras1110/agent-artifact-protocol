@@ -33,6 +33,24 @@ frame.src = `/run/${token}/${entry.split("/").map(encodeURIComponent).join("/")}
 const chromium = (navigator as any).userAgentData?.brands.find((b: { brand: string }) => b.brand === "Chromium");
 if (!(Number(chromium?.version) >= 152)) find("status")!.textContent = "This browser cannot fully stop an artifact from sending data elsewhere. Open only artifacts that you trust.";
 
+// ---- A change that waits for the owner ----
+
+const waiting = find("waiting");
+async function checkWaiting() {
+  try {
+    const response = await fetch(`/waiting/${artifact}`);
+    if (response.ok) waiting!.hidden = !(await response.json()).waiting;
+  } catch {
+    // The host is not running. The next check may succeed.
+  }
+}
+if (waiting) {
+  void checkWaiting();
+  // The owner often comes back to this page from the AI app that sent the change.
+  addEventListener("focus", checkWaiting);
+  document.addEventListener("visibilitychange", () => void (document.hidden || checkWaiting()));
+}
+
 // ---- The host's own buttons ----
 
 function download(name: string, value: unknown) {

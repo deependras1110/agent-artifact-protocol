@@ -14,10 +14,12 @@ ${body}
 </body>
 </html>`;
 
-export const messagePage = (title: string, text: string, signIn?: string) =>
-  page(title, `<main><h1>${escape(title)}</h1><p>${escape(text)}</p>${signIn ? `<p><a class="button" href="${escape(signIn)}">Sign in</a></p>` : `<p><a href="/">Home</a></p>`}</main>`);
+const LOCAL_SIGN_IN = `<p><small>You will not be asked for a password. This page runs on your own computer and has one account, which is yours. Other computers cannot reach it, but anyone who uses this computer can sign in as you.</small></p>`;
 
-export const homePage = (me: string, artifacts: { artifact: string; name: string; role: string }[]) =>
+export const messagePage = (title: string, text: string, signIn?: { href: string; local: boolean }) =>
+  page(title, `<main><h1>${escape(title)}</h1><p>${escape(text)}</p>${signIn ? `<p><a class="button" href="${escape(signIn.href)}">Sign in</a></p>${signIn.local ? LOCAL_SIGN_IN : ""}` : `<p><a href="/">Home</a></p>`}</main>`);
+
+export const homePage = (me: string, artifacts: { artifact: string; name: string; role: string }[], local: boolean) =>
   page("Your artifacts", `<main>
 <h1>Your artifacts</h1>
 <ul class="list">${artifacts.map((a) => `<li><a href="/a/${escape(a.artifact)}">${escape(a.name)}</a> <small>${escape(a.role)}</small></li>`).join("") || "<li>None yet.</li>"}</ul>
@@ -26,7 +28,7 @@ export const homePage = (me: string, artifacts: { artifact: string; name: string
 <p><label>Folder <input type="file" id="folder" webkitdirectory></label></p>
 <p id="status" role="status"></p>
 <h2>Your user ID</h2>
-<p>Give this to someone who wants to share an artifact with you: <code id="me">${escape(me)}</code></p>
+<p>${local ? "This stands for you in your artifacts. You don't need it while you use them alone on this computer:" : "Give this to someone who wants to share an artifact with you:"} <code id="me">${escape(me)}</code></p>
 <form method="post" action="/sign-out"><button>Sign out</button></form>
 </main>
 <script type="module" src="/static/home.js"></script>`);
@@ -44,7 +46,7 @@ export const approvePage = (o: { artifact: string; id: string; name: string; cha
 <button name="answer" value="no">Don't change it</button> <button name="answer" value="yes" class="danger">Approve and update</button></form>
 </main>`);
 
-export const artifactPage = (o: { name: string; role: string; artifact: string; token: string; entry: string; signedIn: boolean }) =>
+export const artifactPage = (o: { name: string; role: string; artifact: string; token: string; entry: string; signedIn: boolean; local: boolean }) =>
   page(o.name, `<header>
 <a href="/">Home</a> <strong>${escape(o.name)}</strong> <small>${escape(o.signedIn ? o.role : "not signed in")}</small>
 ${o.signedIn ? "" : `<a href="/sign-in?next=/a/${escape(o.artifact)}">Sign in</a>`}
@@ -52,10 +54,14 @@ ${o.signedIn ? `<button id="export-mine">Export what I wrote</button>` : ""}
 ${o.role === "owner" ? `<button id="manage" aria-expanded="false" aria-controls="panel">Share and manage</button>` : ""}
 <span id="status" role="status"></span>
 </header>
-${o.role !== "owner" ? "" : `<section id="panel" hidden>
+${o.role !== "owner" ? "" : `<p id="waiting" role="status" hidden>A change to this artifact is waiting for your approval. <a href="/approve/${escape(o.artifact)}">See what it changes</a></p>
+<section id="panel" hidden>
 <h2>Who can open this</h2>
 <ul id="members" class="list"></ul>
-<form id="grant"><label>User ID <input name="user" required></label>
+<p>${o.local
+    ? "To share with someone, you need their user ID. Nobody else can sign in here, because this page runs only on your computer. Sharing needs a host with a sign-in provider."
+    : `To share with someone, ask them to sign in at this address once, and to send you the user ID from their home page.`}</p>
+<form id="grant"><label>The other person's user ID <input name="user" required></label>
 <label>Role <select name="role"><option value="viewer">Viewer</option><option value="contributor">Contributor</option></select></label> <button>Share</button></form>
 <p><label><input type="checkbox" id="public"> Public: anyone with the link can read this without signing in</label></p>
 <h2>Manage</h2>

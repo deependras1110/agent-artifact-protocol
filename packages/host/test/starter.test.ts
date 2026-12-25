@@ -44,7 +44,7 @@ test("the starter works for a team as it is", async () => {
   await ann.app.getByText("Nothing here yet.").waitFor();
 
   await ann.page.getByRole("button", { name: "Share and manage" }).click();
-  await ann.page.getByLabel("User ID").fill(ben.id);
+  await ann.page.getByLabel("The other person's user ID").fill(ben.id);
   await ann.page.getByLabel("Role").selectOption("contributor");
   await ann.page.getByRole("button", { name: "Share", exact: true }).click();
   await ann.page.locator("#members li", { hasText: "Ben Example" }).waitFor();

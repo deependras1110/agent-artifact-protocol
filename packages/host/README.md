@@ -10,6 +10,8 @@ AAP_LOCAL_NAME="Your name" npm start
 
 Open http://localhost:4600, sign in, and choose a folder with an artifact, such as `artifacts/project-updates`.
 
+Signing in asks for no password, because there is only one account. Anyone who uses this computer can sign in as you.
+
 ## With other people
 
 Register this host at an OpenID Connect provider, with the redirect address `<your address>/callback`. Then set:
@@ -28,7 +30,7 @@ To share an artifact, the other person signs in once and gives you the user ID o
 
 ## Changes that wait for the owner
 
-An AI can send a new version through the [MCP server](../mcp/README.md). If that version gives more people access to existing records, it waits at `/approve/<artifact>` until the owner approves it.
+An AI can send a new version through the [MCP server](../mcp/README.md). If that version gives more people access to existing records, it waits at `/approve/<artifact>` until the owner approves it. The page of the artifact shows the owner a notice with a link, when it opens and when they come back to it.
 
 ## Tests
 

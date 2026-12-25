@@ -9,3 +9,5 @@ iframe { flex: 1; border: 0; width: 100%; min-height: 0; background: Canvas; }
 code { overflow-wrap: anywhere; }
 small { opacity: .75; }
 .danger { color: light-dark(#a00, #f99); }
+#waiting { margin: 0; padding: .5rem 1rem; background: light-dark(#fff3cd, #4a3b00); border-bottom: 1px solid #8886; }
+#waiting[hidden] { display: none; }

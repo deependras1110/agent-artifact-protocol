@@ -38,7 +38,8 @@ after(async () => {
 });
 
 const use = async (name: string, args: Record<string, unknown>) => {
-  const result: any = await client.callTool({ name, arguments: args });
+  const maker = name === "get_artifact" ? {} : { made_by: "Claude" };
+  const result: any = await client.callTool({ name, arguments: { ...maker, ...args } });
   return result.content.map((c: any) => c.text).join("\n") as string;
 };
 const linkIn = (text: string) => text.match(/http\S+/)![0];
@@ -49,6 +50,7 @@ test("the owner opens what the AI made, and approves looser access in the browse
   const made = await use("create_artifact", { files: starter });
   const artifact = made.match(/Artifact ID: ([\w-]+)/)![1]!;
   await page.goto(linkIn(made));
+  await page.getByText("You will not be asked for a password").waitFor();
   await page.getByRole("link", { name: "Sign in" }).click();
   const app = page.frameLocator("iframe");
   await app.getByLabel("New item").fill("Apples");
@@ -56,10 +58,20 @@ test("the owner opens what the AI made, and approves looser access in the browse
   await app.locator("li", { hasText: "Apples" }).waitFor();
   assert.ok(!(await use("get_artifact", { artifact })).includes("Apples"), "the AI does not see what people stored");
 
+  const notice = page.getByText("waiting for your approval");
+  assert.ok(!(await notice.isVisible()));
   const retitle = (to: string) => ({ path: "index.html", old_text: "<h1>Shared list</h1>", new_text: `<h1>${to}</h1>` });
   const waiting = await use("update_artifact", { artifact, base_revision: 1, edit: [looser, retitle("First try")] });
   assert.match(waiting, /Not updated yet[^]*items: viewer can create/);
   assert.match(await use("get_artifact", { artifact }), /^Revision 1\./);
+
+  // The page that is already open tells the owner when they come back to it.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await notice.waitFor();
+  if (process.env["AAP_NOTICE_SCREENSHOT"]) await page.screenshot({ path: process.env["AAP_NOTICE_SCREENSHOT"] });
+  await page.reload();
+  await page.getByRole("link", { name: "See what it changes" }).click();
+  assert.equal(page.url(), linkIn(waiting));
 
   // The owner reads it, but the AI sends another version before they answer.
   await page.goto(linkIn(waiting));
@@ -73,6 +85,8 @@ test("the owner opens what the AI made, and approves looser access in the browse
   await page.goto(linkIn(waiting));
   await page.getByRole("button", { name: "Don't change it" }).click();
   await app.getByRole("heading", { name: "Shared list" }).waitFor();
+  await page.waitForLoadState("networkidle");
+  assert.ok(!(await notice.isVisible()));
   assert.equal((await page.goto(linkIn(waiting)))!.status(), 404);
 
   await use("update_artifact", { artifact, base_revision: 1, edit: [looser, retitle("Open list")] });
@@ -102,9 +116,11 @@ test("nobody but the owner can see or approve a change", async () => {
     const user = (await ben.locator("#me").textContent())!;
     runtime.handle(ann, { jsonrpc: "2.0", id: 1, method: "sharing/grant", params: { artifact, user, role: "contributor" } });
     assert.equal((await ben.goto(`${shared.url}/a/${artifact}`))!.status(), 200);
+    assert.equal(await ben.locator("#waiting").count(), 0);
     assert.equal((await ben.goto(`${shared.url}/approve/${artifact}`))!.status(), 404);
 
     const cookie = (await context.cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+    for (const headers of [{ cookie }, {}] as Record<string, string>[]) assert.deepEqual(await (await fetch(`${shared.url}/waiting/${artifact}`, { headers })).json(), { waiting: false });
     const approve = async (headers: Record<string, string>) =>
       (await fetch(`${shared.url}/approve/${artifact}`, { method: "POST", redirect: "manual", headers, body: new URLSearchParams({ id, answer: "yes" }) })).status;
     assert.equal(await approve({ cookie, origin: shared.url }), 409, "Ben");
