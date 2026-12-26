@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Collection, FieldType, StoredRecord } from "@aap/interface";
+import type { BatchChange, Collection, FieldType, StoredRecord } from "@aap/interface";
 import { CallError } from "../harness.ts";
 import { fails, HIDDEN, matches, notes, object, OPEN, OWN, setup, test } from "../kit.ts";
 
@@ -363,6 +363,132 @@ test("permission is checked before the version", ["STO-23"], async (h) => {
   }
 });
 
+// ---- Several changes together ----
+
+const make = (data: any, collection = "notes"): BatchChange => ({ action: "create", collection, data });
+const edit = ({ id, version }: { id: string; version: number }, changes: any, collection = "notes"): BatchChange => ({ action: "update", collection, id, version, changes });
+const drop = ({ id, version }: { id: string; version: number }, collection = "notes"): BatchChange => ({ action: "delete", collection, id, version });
+
+test("a batch creates, updates and deletes in several collections", ["STO-28", "STO-29"], async (h) => {
+  const s = await setup(h, { ...notes(), more: notes()["notes"]! });
+  const [old, gone] = [await s.asOwner.create({ text: "old", n: 1 }), await s.asOwner.create({ text: "gone" }, "more")];
+  const [made, changed, deleted] = await s.asContributor.batch([make({ text: "new" }, "more"), edit(old, { text: "changed" }), drop(gone, "more")]);
+  matches("record", made);
+  assert.deepEqual([made!.version, made!.author, made!.data], [1, s.contributor.id, { text: "new" }]);
+  assert.deepEqual([changed!.id, changed!.version, changed!.author, changed!.updatedBy, changed!.data], [old.id, 2, s.owner.id, s.contributor.id, { text: "changed", n: 1 }]);
+  assert.equal(deleted, null);
+  assert.deepEqual(await s.asViewer.list({}, "more"), [made]);
+  assert.deepEqual(await s.asViewer.list(), [changed]);
+});
+
+test("if one change of a batch fails, nothing is saved and the error says which", ["STO-28", "STO-29", "STO-30"], async (h) => {
+  const s = await setup(h, {
+    notes: { ...notes(OWN)["notes"]!, schema: object({ text: { type: "string" } }, ["text"]), unique: ["text"] }, secret: notes(HIDDEN)["notes"]!, closed: notes({ ...OPEN, create: ["owner"] })["notes"]!,
+  });
+  const mine = await s.asContributor.create({ text: "mine" });
+  const later = await s.asContributor.update(mine, { text: "mine 2" });
+  const theirs = await s.asOwner.create({ text: "theirs" });
+  const hidden = await s.asOwner.create({ text: "hidden" }, "secret");
+  const before = await s.owner.call("export/all", { artifact: s.artifact });
+  const start = [make({ text: "one" }), edit(later, { text: "two" })];
+  for (const [bad, code] of [
+    [make({ text: 5 }), "invalid_record"], [make({ text: "theirs" }), "duplicate"], [make({ text: "one" }), "duplicate"], [make({}, "nowhere"), "not_found"], [make({}, "closed"), "forbidden"],
+    [edit(theirs, { text: "x" }), "forbidden"], [drop(theirs), "forbidden"], [edit(hidden, {}, "secret"), "not_found"], [drop(hidden, "secret"), "not_found"], [drop({ id: "none", version: 1 }), "not_found"],
+  ] as const) {
+    // The change after the bad one is wrong too, but the first one counts.
+    assert.equal((await fails(s.asContributor.batch([...start, bad, make({ text: 9 })]), code)).index, 2, code);
+  }
+  const old = await fails(s.asContributor.batch([make({ text: "one" }), edit(mine, { text: "two" })]), "conflict");
+  assert.deepEqual([old.index, old.latest], [1, later]);
+  const after = await s.owner.call("export/all", { artifact: s.artifact });
+  assert.deepEqual(after.records, before.records);
+  await fails(s.asViewer.batch([make({ text: "x" })]), "forbidden");
+});
+
+test("each change of a batch sees the ones before it", ["STO-29"], async (h) => {
+  const s = await setup(h, { notes: { ...notes()["notes"]!, schema: object({ text: { type: "string" } }, ["text"]), unique: ["text"] } });
+  const a = await s.asContributor.create({ text: "a" });
+  await s.asContributor.batch([drop(a), make({ text: "a" })]);
+  const [again] = await s.asContributor.list();
+  await s.asContributor.batch([edit(again!, { text: "b" }), make({ text: "a" })]);
+  assert.deepEqual((await s.asContributor.list({ orderBy: { field: "text" } })).map((r) => r.data["text"]), ["a", "b"]);
+  assert.equal((await fails(s.asContributor.batch([make({ text: "c" }), make({ text: "c" })]), "duplicate")).index, 1);
+});
+
+test("a batch is never seen half done, and of two that clash one wins", ["STO-28"], async (h) => {
+  const s = await setup(h);
+  const pair = await Promise.all([0, 1].map(() => s.asContributor.create({ n: 0 })));
+  const reads: Promise<StoredRecord[]>[] = [];
+  const writes = settle(Array.from({ length: 10 }, (_, i) => {
+    reads.push(s.asViewer.list());
+    return s.asContributor.batch(pair.map((r) => edit(r, { n: i + 1 })));
+  }));
+  for (const records of await Promise.all([...reads, ...Array.from({ length: 10 }, () => s.asViewer.list())])) assert.equal(new Set(records.map((r) => r.data["n"])).size, 1, "a part was visible");
+  const { ok, errors } = await writes;
+  assert.equal(ok, 1);
+  assert.ok(errors.every((e) => e.code === "conflict" && e.index === 0));
+});
+
+test("a batch cannot change one record twice", ["STO-31"], async (h) => {
+  const s = await setup(h, { ...notes(), more: notes()["notes"]! });
+  const record = await s.asContributor.create({ n: 1 });
+  const next = { id: record.id, version: 2 };
+  for (const second of [edit(next, { n: 3 }), edit(record, { n: 3 }), drop(next)]) await fails(s.asContributor.batch([edit(record, { n: 2 }), second]), "invalid_params");
+  assert.deepEqual(await s.asContributor.get(record.id), record);
+});
+
+test("a batch has 1 to 100 changes, each of a known kind", ["SES-4", "STO-1"], async (h) => {
+  const s = await setup(h);
+  assert.equal((await s.asContributor.batch(Array.from({ length: 100 }, (_, n) => make({ n })))).length, 100);
+  assert.deepEqual((await s.asContributor.list({ limit: 100 })).map((r) => r.data["n"]), Array.from({ length: 100 }, (_, n) => n));
+  const wrong = [
+    [], Array.from({ length: 101 }, () => make({})), [{ collection: "notes", data: {} }], [{ ...make({}), action: "list" }], [{ ...make({}), action: "constructor" }], [{ ...make({}), author: s.owner.id }],
+    [{ ...make({}), retryKey: "x" }], [{ action: "update", collection: "notes", id: "x", changes: {} }], [{ action: "delete", collection: "notes", id: "x", version: 1, data: {} }], ["x"], {},
+  ];
+  for (const changes of wrong) await fails(s.asContributor.call("storage/batch", { changes } as any), "invalid_params");
+  assert.equal((await s.asContributor.listAll()).length, 100);
+});
+
+test("accepts a batch of 1,000,000 bytes", ["STO-32"], async (h) => {
+  const s = await setup(h);
+  const changes = Array.from({ length: 12 }, () => make({ text: "x".repeat(80_000) }));
+  changes.push(make({ text: "" }));
+  (changes[12] as any).data.text = "x".repeat(1_000_000 - Buffer.byteLength(JSON.stringify(changes)));
+  assert.equal((await s.asContributor.batch(changes)).length, 13);
+  const larger = await s.asContributor.batch(Array.from({ length: 40 }, () => make({ text: "x".repeat(90_000) }))).catch((e) => e);
+  if (larger instanceof CallError) assert.equal(larger.data.code, "limit_exceeded");
+  else if (larger instanceof Error) throw larger;
+});
+
+test("sending a batch again changes nothing", ["STO-33"], async (h) => {
+  const s = await setup(h, { ...notes(), secret: notes({ ...OPEN, read: ["contributor"] })["notes"]! });
+  const [old, gone] = [await s.asContributor.create({ n: 1 }), await s.asContributor.create({ n: 2 })];
+  const changes = [make({ text: "new" }), edit(old, { n: 5 }), drop(gone), make({ text: "secret" }, "secret")];
+  const answers = await Promise.all(Array.from({ length: 5 }, () => s.asContributor.batch(changes, "key")));
+  for (const answer of answers) assert.deepEqual(answer, answers[0]);
+  assert.equal((await s.asContributor.list()).length, 2);
+  const [made, changed, , secret] = answers[0]!;
+  const now = await s.asOwner.update(changed!, { n: 6 });
+  await s.asOwner.delete(made!);
+  assert.deepEqual(await s.asContributor.batch(changes, "key"), [null, now, null, secret], "returns the records as they are now");
+
+  // The key belongs to one person, and to batches only.
+  assert.ok((await s.asOwner.batch([make({ text: "other person" })], "key"))[0]!.id);
+  assert.equal((await s.asContributor.create({ text: "a create" }, "notes", "key")).data["text"], "a create");
+  // A refused batch is not remembered.
+  await fails(s.asContributor.batch([make({ text: 1 })], "later"), "invalid_record");
+  assert.equal((await s.asContributor.batch([make({ text: "ok" })], "later"))[0]!.data["text"], "ok");
+  // What the person may no longer read is not in the answer.
+  await s.owner.call("sharing/grant", { artifact: s.artifact, user: s.contributor.id, role: "viewer" });
+  assert.deepEqual(await s.asContributor.batch(changes, "key"), [null, now, null, null]);
+});
+
+test("someone without an account cannot save a batch", ["PER-5"], async (h) => {
+  const s = await setup(h, notes({ ...OPEN, create: ["viewer"] }));
+  await s.owner.call("sharing/setPublic", { artifact: s.artifact, public: true });
+  await fails(h.call(await h.open(null, s.artifact), "storage/batch", { changes: [make({})] }), "not_signed_in");
+});
+
 // ---- Watch ----
 
 const wait = async (ready: () => boolean) => {
@@ -385,6 +511,10 @@ test("watch says when a readable record changes, and nothing else", ["STO-25", "
   await s.asContributor.delete(record);
   await wait(() => seen().length > count);
   assert.ok(seen().length > count, "told about a delete");
+  count = seen().length;
+  await s.asContributor.batch([make({ text: "x" }), make({ text: "hidden" }, "secret")]);
+  await wait(() => seen().length > count);
+  assert.ok(seen().length > count, "told about a batch");
   assert.ok(seen().every((n) => n.message.params.collection === "notes"), "not told about hidden records");
   await s.owner.call("sharing/revoke", { artifact: s.artifact, user: s.viewer.id });
   count = seen().length;

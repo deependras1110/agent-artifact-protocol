@@ -77,6 +77,10 @@ export class Database {
         UNIQUE (artifact, collection, uniqueKey),
         UNIQUE (artifact, collection, author, retryKey)
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS batches (
+        artifact TEXT NOT NULL REFERENCES artifacts, person TEXT NOT NULL REFERENCES people, retryKey TEXT NOT NULL, savedAt INTEGER NOT NULL,
+        records TEXT NOT NULL, PRIMARY KEY (artifact, person, retryKey)
+      ) STRICT;
       CREATE INDEX IF NOT EXISTS byTime ON records (artifact, collection, createdAt, id);
     `);
   }
@@ -155,6 +159,7 @@ export class Database {
   }
   deleteArtifact(id: string) {
     this.#run("DELETE FROM records WHERE artifact = ?", id);
+    this.#run("DELETE FROM batches WHERE artifact = ?", id);
     this.#run("DELETE FROM members WHERE artifact = ?", id);
     this.removeProposal(id);
     this.#run("DELETE FROM artifacts WHERE id = ?", id);
@@ -217,6 +222,17 @@ export class Database {
   }
   deleteRecord(artifact: string, collection: string, id: string) {
     this.#run("DELETE FROM records WHERE artifact = ? AND collection = ? AND id = ?", artifact, collection, id);
+  }
+
+  /** The records that an earlier batch with this key saved, in order. `null` stands for one that it deleted. */
+  batch(artifact: string, person: string, retryKey: string): ({ collection: string; id: string } | null)[] | undefined {
+    const row = this.#get("SELECT records FROM batches WHERE artifact = ? AND person = ? AND retryKey = ?", artifact, person, retryKey);
+    return row && JSON.parse(row.records);
+  }
+  /** Remembers a batch, and forgets those from before `oldest`. */
+  addBatch(artifact: string, person: string, retryKey: string, records: ({ collection: string; id: string } | null)[], now: number, oldest: number) {
+    this.#run("DELETE FROM batches WHERE savedAt < ?", oldest);
+    this.#run("INSERT INTO batches VALUES (?, ?, ?, ?, ?)", artifact, person, retryKey, now, JSON.stringify(records));
   }
 
   #unlessTaken(work: () => void): boolean {

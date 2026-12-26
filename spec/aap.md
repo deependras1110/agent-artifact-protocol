@@ -118,6 +118,8 @@ They are separate because artifact code acts with the power of whoever opened it
 | `limit_exceeded` | -32010 | Too large, or too many | |
 | `unsupported` | -32011 | The runtime lacks this feature | |
 
+An error from `storage/batch` can also have `index`, the position of the change that failed.
+
 The TypeScript types in `packages/interface` describe the parameters and result of every method. Where the types and this text differ, this text applies.
 
 ### `runtime/info`
@@ -249,6 +251,32 @@ Takes `collection`, `id` and `version`.
 - **STO-22** The runtime MUST check `version` in the same way as for an update. After a delete, the record is gone from every call and from later exports.
 
 Records that point to a deleted record are not deleted. The artifact has to cope with that.
+
+### `storage/batch`
+
+Saves several changes together, such as a block of cells that someone pasted. It takes `changes`, a list of 1 to 100, and an optional `retryKey` of up to 128 characters. The changes can be in any of the artifact's collections:
+
+```json
+{
+  "retryKey": "5f0c",
+  "changes": [
+    { "action": "create", "collection": "cells", "data": { "cell": "A1", "text": "Tea" } },
+    { "action": "update", "collection": "cells", "id": "0193f5c2-7c1e-7a40-9f0e-3b1d5a7c9e21", "version": 2, "changes": { "text": "4" } },
+    { "action": "delete", "collection": "comments", "id": "0193f5c2-7c1e-7a40-9f0e-3b1d5a7c9e22", "version": 1 }
+  ]
+}
+```
+
+It returns `records`, with one entry for each change in the same order: the record as saved, or `null` for a delete.
+
+- **STO-28** The runtime MUST save all of the changes or none of them. Nobody can ever read a part of them.
+- **STO-29** The runtime MUST apply the changes in order. Each one follows every rule of `storage/create`, `storage/update` or `storage/delete`, and sees the result of the changes before it.
+- **STO-30** If a change fails, the runtime MUST return the error of the first one that failed, with its position in `index`, counted from 0.
+- **STO-31** The runtime MUST refuse a batch that updates or deletes the same record more than once, with `invalid_params`.
+- **STO-32** The runtime MUST accept a batch whose `changes` have up to 1,000,000 bytes, measured as UTF-8 JSON without extra spaces. It MAY refuse more, with `limit_exceeded`.
+- **STO-33** If the same person already saved a batch in the artifact with the same `retryKey`, the runtime MUST change nothing and return the records of that batch as they are now, with `null` for any that are gone or that the person may no longer read. It MUST remember a batch for at least 24 hours. A batch that failed is not remembered.
+
+The keys of `storage/batch` and `storage/create` are separate.
 
 ### Order of checks
 

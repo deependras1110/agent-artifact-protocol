@@ -112,6 +112,19 @@ test("after giving up, the same key can be used again", async () => {
   assert.equal((await notes.list()).records.length, 1);
 });
 
+test("a batch saves everything or nothing, and a lost answer does not save it twice", async () => {
+  let lost = 0;
+  const { artifact, notes, sent } = start()({ timeout: 20 }, (m) => m.method === "storage/batch" && lost++ < 2);
+  const old = await notes.create({ text: "old" });
+  const [made, changed] = await artifact.batch([
+    { action: "create", collection: "notes", data: { text: "new" } }, { action: "update", collection: "notes", id: old.id, version: 1, changes: { n: 1 } },
+  ]);
+  assert.deepEqual([made!.data, changed!.version, changed!.data], [{ text: "new" }, 2, { text: "old", n: 1 }]);
+  assert.equal(sent.filter((m) => m.method === "storage/batch").length, 3);
+  await assert.rejects(artifact.batch([{ action: "delete", collection: "notes", id: old.id, version: 2 }, { action: "create", collection: "notes", data: { text: "new" } }]), { code: "duplicate", index: 1 });
+  assert.equal((await notes.list()).records.length, 2);
+});
+
 test("updates and deletes are never repeated by themselves", async () => {
   let silent = false;
   const { notes, sent } = start()({ timeout: 10 }, () => silent);

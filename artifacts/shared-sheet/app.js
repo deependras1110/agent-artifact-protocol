@@ -112,19 +112,32 @@ async function save(cell, text, seen) {
   }
 }
 
-/** Saves a pasted block. Each cell is a separate call, so a block that is cut off halfway stays half saved. */
+/** The most changes that one call can save together. */
+const TOGETHER = 100;
+
+/** Saves a pasted block. Up to 100 cells are saved together or not at all. A larger block goes in several parts. */
 async function paste(from, block) {
   const lines = block.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((line) => line.split("\t"));
   const first = from.charCodeAt(0) - 65;
   const top = Number(from.slice(1));
   const work = lines.flatMap((line, y) => line.map((text, x) => [columnName(first + x) + (top + y), text])).filter(([cell, text]) => inputs.has(cell) && text !== textOf(cell));
   say(`Pasting ${work.length} cells…`);
-  const results = await Promise.allSettled(work.map(async ([cell, text]) => {
-    const seen = records.get(cell);
-    keep(seen ? await cells.update(seen, { text }) : await cells.create({ cell, text }));
-  }));
-  const failed = results.filter(({ status }) => status === "rejected");
-  say(failed.length ? `Only ${work.length - failed.length} of ${work.length} cells were pasted. ${failed[0].reason.message}` : `Pasted ${work.length} cells.`);
+  for (let done = 0; done < work.length; done += TOGETHER) {
+    const part = work.slice(done, done + TOGETHER);
+    try {
+      const saved = await artifact.batch(part.map(([cell, text]) => {
+        const seen = records.get(cell);
+        return seen ? { action: "update", collection: "cells", id: seen.id, version: seen.version, changes: { text } } : { action: "create", collection: "cells", data: { cell, text } };
+      }));
+      for (const record of saved) if (record) keep(record);
+    } catch (error) {
+      const taken = error.code === "conflict" || error.code === "duplicate";
+      const reason = taken ? `Someone else just changed ${part[error.index][0]}. Paste again to replace it.` : error.message;
+      say(`${done ? `Only the first ${done} of ${work.length} cells were` : "Nothing was"} pasted. ${reason}`);
+      return draw();
+    }
+  }
+  say(`Pasted ${work.length} cells.`);
   draw();
 }
 

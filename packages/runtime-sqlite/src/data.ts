@@ -3,6 +3,8 @@ import type { Collection, FieldType, Json, JsonObject, Problem } from "@aap/inte
 import { AapError } from "./errors.ts";
 
 export const MAX_BYTES = 100_000;
+/** For all changes of one batch together. */
+export const MAX_BATCH_BYTES = 1_000_000;
 const MAX_DEPTH = 100;
 const MAX_PROBLEMS = 20;
 

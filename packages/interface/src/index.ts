@@ -94,6 +94,12 @@ export interface ListParams {
   cursor?: string;
 }
 
+/** One change in `storage/batch`. Each does the same as the call with its name. */
+export type BatchChange =
+  | { action: "create"; collection: string; data: JsonObject }
+  | { action: "update"; collection: string; id: string; version: number; changes: JsonObject }
+  | { action: "delete"; collection: string; id: string; version: number };
+
 export interface ArtifactMethods {
   "runtime/info": { params: {}; result: { aap: string; features: string[] } };
   "identity/me": { params: {}; result: { user: User | null; role: Role } };
@@ -109,6 +115,11 @@ export interface ArtifactMethods {
     result: { record: StoredRecord };
   };
   "storage/delete": { params: { collection: string; id: string; version: number }; result: {} };
+  "storage/batch": {
+    params: { changes: BatchChange[]; retryKey?: string };
+    /** One entry for each change, in the same order. `null` stands for a deleted record. */
+    result: { records: (StoredRecord | null)[] };
+  };
   "storage/watch": { params: { collection: string }; result: {} };
 }
 
@@ -194,6 +205,7 @@ export const ARTIFACT_METHODS = [
   "storage/create",
   "storage/update",
   "storage/delete",
+  "storage/batch",
   "storage/watch",
 ] as const satisfies (keyof ArtifactMethods)[];
 
@@ -246,6 +258,8 @@ export interface ErrorData {
   fields?: string[];
   /** `invalid_record`, `invalid_description` and `incompatible`. */
   problems?: Problem[];
+  /** `storage/batch`: the position of the first change that failed, counted from 0. */
+  index?: number;
   /** `approval_required`: what would get looser. */
   changes?: LoosenedAccess[];
 }

@@ -1,4 +1,4 @@
-import type { ArtifactMethods, ErrorCode, ErrorData, Problem, Role, StoredRecord, User } from "@aap/interface";
+import type { ArtifactMethods, BatchChange, ErrorCode, ErrorData, Problem, Role, StoredRecord, User } from "@aap/interface";
 
 /** What went wrong with a call. `code` is one of the codes in the spec, or one of the two that this file adds. */
 export class ArtifactError extends Error {
@@ -8,6 +8,8 @@ export class ArtifactError extends Error {
   readonly latest?: StoredRecord;
   /** `duplicate`: the fields that must be unique together. */
   readonly fields?: string[];
+  /** `batch`: the position of the first change that failed, counted from 0. */
+  readonly index?: number;
   /** `invalid_record`: what is wrong with the data. */
   readonly problems?: Problem[];
 
@@ -18,6 +20,7 @@ export class ArtifactError extends Error {
     if (data.latest) this.latest = data.latest as StoredRecord;
     if (data.fields) this.fields = data.fields;
     if (data.problems) this.problems = data.problems;
+    if (data.index !== undefined) this.index = data.index;
   }
 }
 
@@ -81,6 +84,11 @@ export interface Artifact {
   names(ids: Iterable<string>): Promise<Map<string, string>>;
   /** A collection that aap.json lists. */
   collection<T extends object = Record<string, any>>(name: string): Collection<T>;
+  /**
+   * Saves 1 to 100 changes together, or none of them. Returns a record for each change, or null for a deleted one.
+   * If one fails, `error.index` says which. If the runtime does not answer, this tries again without saving twice.
+   */
+  batch(changes: BatchChange[], options?: { retryKey?: string }): Promise<(StoredRecord | null)[]>;
   /**
    * Keeps the page up to date: runs `load` now, and again whenever something in the collections changes.
    * `load` never runs twice at the same time. `onError` gets every error that no `refresh()` call gets.
@@ -195,6 +203,10 @@ export function connect({ transport = parentWindow(), timeout = 15_000, pollEver
         await call("storage/delete", { collection: name, id, version });
       },
     }),
+
+    async batch(changes, { retryKey = newKey() } = {}) {
+      return (await persist(() => call("storage/batch", { changes, retryKey }))).records;
+    },
 
     live(collections, load, onError) {
       let running: Promise<void> | undefined;

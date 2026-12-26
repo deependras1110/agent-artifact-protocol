@@ -99,6 +99,25 @@ test("three people fill in one sheet, and nobody's value is lost", async () => {
     await shows(s, "E3", "<img src=x>");
   }
 
+  // Ann changes a cell while Ben pastes over it. His page has not heard of that yet, so none of his block is saved.
+  let held = false;
+  await ben.page.route("**/message/**", async (route) => {
+    if (!held && route.request().postData()!.includes("storage/batch")) {
+      held = true;
+      await type(ann, "I2", "Ann was first");
+      await shows(cy, "I2", "Ann was first");
+    }
+    await route.continue();
+  });
+  await paste(ben, "H1", "1\t2\n3\t4");
+  await ben.app.getByText("Nothing was pasted. Someone else just changed I2.").waitFor();
+  for (const name of ["H1", "H2", "I1"]) await shows(cy, name, "");
+
+  // More than one call can hold.
+  await paste(ben, "A11", Array.from({ length: 20 }, (_, y) => Array.from({ length: 10 }, (_, x) => y * 10 + x).join("\t")).join("\n"));
+  await ben.app.getByText("Pasted 200 cells.").waitFor();
+  await shows(cy, "J30", "199");
+
   // Emptying a cell, and errors in formulas.
   await type(ann, "F2", "");
   await type(ann, "G1", "=G2");

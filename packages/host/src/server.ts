@@ -40,7 +40,8 @@ const HOUR = 3_600_000;
 const LOGIN_TIME = 12 * HOUR;
 const ATTEMPT_TIME = HOUR / 6;
 const RUN_WAIT = 60_000;
-const MAX_MESSAGE = 1_000_000;
+// A batch can hold 1,000,000 bytes of changes, and the message around it needs some room.
+const MAX_MESSAGE = 1_010_000;
 // 25,000,000 bytes of files, and room for how JSON writes them: a control character takes six bytes.
 const MAX_OWNER_MESSAGE = 160_000_000;
 

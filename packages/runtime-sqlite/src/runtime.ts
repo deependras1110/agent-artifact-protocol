@@ -1,11 +1,11 @@
 // The reference runtime: sessions, permission checks and every method in the spec.
 import { createHash, randomUUID } from "node:crypto";
 import {
-  AAP_VERSION, type ArtifactFile, type ArtifactMethods, type ChangedNotification, type Collection, type Export, type JsonObject, type ListParams, type LoosenedAccess,
+  AAP_VERSION, type ArtifactFile, type ArtifactMethods, type BatchChange, type ChangedNotification, type Collection, type Export, type JsonObject, type ListParams, type LoosenedAccess,
   type OwnerMethods, type Problem, type Response, type Role, type StoredRecord,
 } from "@aap/interface";
 import { allows, loosened, own, sameChanges } from "./access.ts";
-import { checkData, checkSize, isObject, mergePatch, problemsWith, uniqueKey } from "./data.ts";
+import { checkData, checkSize, isObject, MAX_BATCH_BYTES, mergePatch, problemsWith, uniqueKey } from "./data.ts";
 import { type Artifact, Database, type Query } from "./database.ts";
 import { checkDescription } from "./description.ts";
 import { AapError } from "./errors.ts";
@@ -47,6 +47,8 @@ type Handlers<M> = { [K in keyof M]: M[K] extends { params: infer P; result: inf
 const NOT_FOUND = "It does not exist, or you do not have access to it.";
 const notFound = () => new AapError("not_found", NOT_FOUND);
 const id = text(200);
+/** How long a batch can be sent again without saving it twice. */
+const REMEMBER_BATCH = 48 * 3_600_000;
 
 export class Runtime {
   #db: Database;
@@ -353,6 +355,35 @@ export class Runtime {
       },
     },
 
+    "storage/batch": {
+      check: (p) => check(p, { changes: BATCH }, { retryKey: text(128) }),
+      run: (visit: Visit, { changes, retryKey }) => {
+        const person = this.#signedIn(visit);
+        const before = retryKey === undefined ? undefined : this.#db.batch(visit.artifact.id, person, retryKey);
+        if (before) return { records: before.map((saved) => saved && this.#readable(visit, saved.collection, saved.id)) };
+
+        const named = changes.flatMap((change) => (change.action === "create" ? [] : [JSON.stringify([change.collection, change.id])]));
+        if (new Set(named).size !== named.length) throw new AapError("invalid_params", "A batch can change each record only once.");
+        if (Buffer.byteLength(JSON.stringify(changes)) > MAX_BATCH_BYTES) throw new AapError("limit_exceeded", `The changes of a batch can hold up to ${MAX_BATCH_BYTES} bytes together.`);
+
+        // The whole call is one transaction, so an error at any change undoes the ones before it.
+        const records = changes.map((change, index) => {
+          try {
+            return this.#change(visit, change);
+          } catch (error) {
+            if (!(error instanceof AapError)) throw error;
+            const { code, ...more } = error.data;
+            throw new AapError(code, error.message, { ...more, index });
+          }
+        });
+        if (retryKey !== undefined) {
+          const saved = records.map((record, i) => record && { collection: changes[i]!.collection, id: record.id });
+          this.#db.addBatch(visit.artifact.id, person, retryKey, saved, Date.now(), Date.now() - REMEMBER_BATCH);
+        }
+        return { records };
+      },
+    },
+
     "storage/watch": {
       check: (p) => check(p, { collection: id }),
       run: (visit: Visit, { collection }) => {
@@ -363,6 +394,22 @@ export class Runtime {
       },
     },
   };
+
+  /** One change of a batch, done by the call that it stands for. */
+  #change(visit: Visit, { action, ...params }: BatchChange): StoredRecord | null {
+    const { record } = this.#artifact[`storage/${action}`].run(visit, params as any) as { record?: StoredRecord };
+    return record ?? null;
+  }
+
+  /** The record as it is now, or null if it is gone or this person may not read it any more. */
+  #readable(visit: Visit, collection: string, id: string): StoredRecord | null {
+    try {
+      return this.#recordFor(visit, collection, id);
+    } catch (error) {
+      if (error instanceof AapError) return null;
+      throw error;
+    }
+  }
 
   #duplicate(collection: Collection) {
     return new AapError("duplicate", `Another record has the same ${collection.unique!.join(" and ")}.`, { fields: collection.unique! });
@@ -427,6 +474,7 @@ export class Runtime {
 
   /** Tells the sessions that watch a collection, if they may read the record that changed. */
   #announce() {
+    const told = new Set<string>();
     for (const change of this.#changed) {
       const artifact = this.#db.artifact(change.artifact);
       const collection = own(artifact?.description.collections, change.collection);
@@ -435,6 +483,9 @@ export class Runtime {
         if (session.artifact !== artifact.id || !session.watching.has(change.collection)) continue;
         const role = this.#roleOf(session.person, artifact);
         if (!role || !allows(collection.access.read, role, session.person === change.author)) continue;
+        // Many changes in one call need only one message.
+        if (told.has(`${session.id} ${change.collection}`)) continue;
+        told.add(`${session.id} ${change.collection}`);
         this.#options.notify?.(session.id, { jsonrpc: "2.0", method: "storage/changed", params: { collection: change.collection } });
       }
     }
@@ -615,6 +666,16 @@ const FILES = list((v) => {
   const problem = shape({ path: text(1000) }, { text: text(Infinity), base64: text(Infinity) })(v);
   return problem ?? (("text" in (v as object)) === ("base64" in (v as object)) ? `needs either "text" or "base64"` : undefined);
 }, 10_000);
+const CHANGES: Record<string, (value: unknown) => string | undefined> = {
+  create: shape({ action: anything, collection: id, data: object }),
+  update: shape({ action: anything, collection: id, id, version: integer, changes: object }),
+  delete: shape({ action: anything, collection: id, id, version: integer }),
+};
+const EACH_CHANGE = list((v) => {
+  const kind = isObject(v) && typeof v["action"] === "string" ? own(CHANGES, v["action"]) : undefined;
+  return kind ? kind(v) : `needs an "action", which is create, update or delete`;
+}, 100);
+const BATCH = (v: unknown) => EACH_CHANGE(v) ?? ((v as unknown[]).length ? undefined : "must have at least one change");
 const APPROVE = list(shape({ collection: id, action: oneOf("read", "create", "update", "delete"), groups: list(oneOf("viewer", "contributor", "owner", "author"), 4) }), 1000);
 
 function readCursor(cursor: string, purpose: string): { value: string | number | null; id: string } {

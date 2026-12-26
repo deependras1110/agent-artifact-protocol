@@ -8,6 +8,8 @@ export class ArtifactError extends Error {
     latest;
     /** `duplicate`: the fields that must be unique together. */
     fields;
+    /** `batch`: the position of the first change that failed, counted from 0. */
+    index;
     /** `invalid_record`: what is wrong with the data. */
     problems;
     constructor(message, data) {
@@ -20,6 +22,8 @@ export class ArtifactError extends Error {
             this.fields = data.fields;
         if (data.problems)
             this.problems = data.problems;
+        if (data.index !== undefined)
+            this.index = data.index;
     }
 }
 const PAGE = 100;
@@ -128,6 +132,9 @@ export function connect({ transport = parentWindow(), timeout = 15_000, pollEver
                 await call("storage/delete", { collection: name, id, version });
             },
         }),
+        async batch(changes, { retryKey = newKey() } = {}) {
+            return (await persist(() => call("storage/batch", { changes, retryKey }))).records;
+        },
         live(collections, load, onError) {
             let running;
             let again = false;

@@ -41,7 +41,20 @@ await notes.delete(newer);
 | `artifact.names(ids)` | The names of people, as a `Map` by ID |
 | `artifact.live(collections, load, onError)` | Runs `load` now and after every change. Returns `refresh()` and `stop()` |
 | `artifact.collection(name)` | `get`, `list`, `create`, `update` and `delete` for one collection |
+| `artifact.batch(changes)` | Saves 1 to 100 changes together, or none of them |
 | `artifact.call(method, params)` | Any call in the [spec](../../spec/aap.md) |
+
+To save several things that belong together, use `batch`:
+
+```js
+const [made, changed] = await artifact.batch([
+  { action: "create", collection: "notes", data: { text: "Hello" } },
+  { action: "update", collection: "notes", id: note.id, version: note.version, changes: { text: "Moved" } },
+  { action: "delete", collection: "notes", id: old.id, version: old.version },
+]);
+```
+
+If one change fails, nothing is saved, and `error.index` is its position in the list.
 
 A record has `id`, `version`, `author`, `createdAt`, `updatedBy`, `updatedAt` and `data`. Your own fields are in `data`.
 
@@ -50,7 +63,7 @@ A record has `id`, `version`, `author`, `createdAt`, `updatedBy`, `updatedAt` an
 Every function fails with an `ArtifactError`. Its `code` is one from the [spec](../../spec/aap.md#error-codes), or `no_answer` or `no_runtime`. These need a decision from your code:
 
 - **`conflict`**: someone changed the record first. `error.latest` is the record as it is now. Show it, and let the person decide.
-- **`no_answer` after `create`**: the SDK already tried three times without saving twice. To let the person try again, make a key with `newKey()`, and pass the same one as `retryKey` until it succeeds.
+- **`no_answer` after `create` or `batch`**: the SDK already tried three times without saving twice. To let the person try again, make a key with `newKey()`, and pass the same one as `retryKey` until it succeeds.
 - **`no_answer` after `update` or `delete`**: it may or may not have worked. Read the record again.
 
 ## What to know before writing an artifact

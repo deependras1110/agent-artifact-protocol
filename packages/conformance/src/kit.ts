@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import type { Access, ArtifactFile, Collection, Description, ErrorCode, ErrorData, MethodName, Methods, ObjectType } from "@aap/interface";
+import type { Access, ArtifactFile, BatchChange, Collection, Description, ErrorCode, ErrorData, MethodName, Methods, ObjectType } from "@aap/interface";
 import { CallError, type Harness, unique } from "./harness.ts";
 
 export interface Test {
@@ -105,6 +105,9 @@ export class Opened {
   }
   delete(record: { id: string; version: number }, collection = "notes") {
     return this.call("storage/delete", { collection, id: record.id, version: record.version });
+  }
+  async batch(changes: BatchChange[], retryKey?: string) {
+    return (await this.call("storage/batch", { changes, ...(retryKey ? { retryKey } : {}) })).records;
   }
   async list(params: Omit<Methods["storage/list"]["params"], "collection"> = {}, collection = "notes") {
     return (await this.call("storage/list", { collection, ...params })).records;
