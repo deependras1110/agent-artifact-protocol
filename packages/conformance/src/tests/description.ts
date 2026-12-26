@@ -48,6 +48,14 @@ test("refuses unsafe and repeated file paths", ["DESC-9"], async (h) => {
   await fails(p.call("artifacts/install", { description: describe(), files: [...FILES, ...FILES] }), "invalid_description");
 });
 
+test("accepts an artifact of 25,000,000 bytes", ["DESC-14"], async (h) => {
+  const p = await person(h);
+  const used = FILES.reduce((sum, file) => sum + ("text" in file ? Buffer.byteLength(file.text) : Buffer.from(file.base64, "base64").length), 0);
+  const large = Buffer.alloc(25_000_000 - used, 7).toString("base64");
+  const { artifact } = await p.call("artifacts/install", { description: describe(), files: [...FILES, { path: "large.bin", base64: large }] });
+  assert.equal((await p.call("artifacts/get", { artifact })).revision, 1);
+});
+
 test("refuses an artifact that needs a missing feature", ["DESC-8"], async (h) => {
   const p = await person(h);
   await fails(p.call("artifacts/install", { description: describe(undefined, { requires: ["test.noSuchFeature"] }), files: FILES }), "unsupported");

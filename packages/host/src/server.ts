@@ -41,7 +41,8 @@ const LOGIN_TIME = 12 * HOUR;
 const ATTEMPT_TIME = HOUR / 6;
 const RUN_WAIT = 60_000;
 const MAX_MESSAGE = 1_000_000;
-const MAX_OWNER_MESSAGE = 50_000_000;
+// 25,000,000 bytes of files, and room for how JSON writes them: a control character takes six bytes.
+const MAX_OWNER_MESSAGE = 160_000_000;
 
 const TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json",
@@ -435,8 +436,8 @@ export class Host {
     if (!file) throw new HttpError(404, "There is nothing here.");
     const own = `${this.url}/run/${token}/`;
     response.setHeader("content-security-policy", [
-      "sandbox allow-scripts allow-forms", "default-src 'none'", `script-src ${own} 'unsafe-inline'`, `style-src ${own} 'unsafe-inline'`, `img-src ${own} data: blob:`,
-      `font-src ${own} data:`, `media-src ${own} data: blob:`, `connect-src ${own}`, "form-action 'none'", "base-uri 'none'",
+      "sandbox allow-scripts allow-forms", "default-src 'none'", `script-src ${own} 'unsafe-inline' 'wasm-unsafe-eval'`, `style-src ${own} 'unsafe-inline'`, `img-src ${own} data: blob:`,
+      `font-src ${own} data:`, `media-src ${own} data: blob:`, `connect-src ${own} blob:`, "worker-src blob:", "form-action 'none'", "base-uri 'none'",
       `frame-ancestors ${this.url}`,
     ].join("; "));
     // Content-Security-Policy does not stop WebRTC, name lookups, or the connection that a browser opens before it refuses to leave the page. This does.

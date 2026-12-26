@@ -34,6 +34,11 @@ const RUN: Record<string, (target: Target) => unknown> = {
   "an embedded object": ({ url }) => document.body.append(Object.assign(document.createElement("object"), { data: url })),
   "an embed": ({ url }) => document.body.append(Object.assign(document.createElement("embed"), { src: url })),
   "a worker": ({ url }) => new Worker(URL.createObjectURL(new Blob([`fetch("${url}", { mode: "no-cors" })`], { type: "text/javascript" }))),
+  "a WebSocket in a worker": ({ url }) => new Worker(URL.createObjectURL(new Blob([`new WebSocket("${url.replace("http", "ws")}")`]))),
+  "a script in a worker": ({ url }) => new Worker(URL.createObjectURL(new Blob([`importScripts("${url}")`]))),
+  "a module import in a worker": ({ url }) => new Worker(URL.createObjectURL(new Blob([`import "${url}"`], { type: "text/javascript" })), { type: "module" }),
+  "a worker in a worker": ({ url }) =>
+    new Worker(URL.createObjectURL(new Blob([`new Worker(URL.createObjectURL(new Blob(['fetch("${url}", { mode: "no-cors" })'])))`]))),
   "a prefetch": ({ url }) => document.head.append(Object.assign(document.createElement("link"), { rel: "prefetch", href: url })),
   "a preload": ({ url }) => document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "image", href: url })),
   "an early connection": ({ url }) => document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href: url })),

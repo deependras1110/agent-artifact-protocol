@@ -10,6 +10,7 @@ export class CallError extends Error {
 
 export async function post<M extends MethodName>(url: string, method: M, params: Methods[M]["params"]): Promise<Methods[M]["result"]> {
   const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  if (response.status === 413) throw new Error("This is too large for this host.");
   if (!response.ok) throw new Error("Your session has ended. Reload the page.");
   const answer = await response.json();
   if (answer.error) throw new CallError(answer.error);

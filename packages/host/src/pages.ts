@@ -50,7 +50,7 @@ export const artifactPage = (o: { name: string; role: string; artifact: string; 
   page(o.name, `<header>
 <a href="/">Home</a> <strong>${escape(o.name)}</strong> <small>${escape(o.signedIn ? o.role : "not signed in")}</small>
 ${o.signedIn ? "" : `<a href="/sign-in?next=/a/${escape(o.artifact)}">Sign in</a>`}
-${o.signedIn ? `<button id="export-mine">Export what I wrote</button>` : ""}
+${o.signedIn ? `<button id="export-mine" title="Records that you only edited belong to whoever created them, so they are not included">Export records I created</button>` : ""}
 ${o.role === "owner" ? `<button id="manage" aria-expanded="false" aria-controls="panel">Share and manage</button>` : ""}
 <span id="status" role="status"></span>
 </header>

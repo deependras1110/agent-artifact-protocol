@@ -77,6 +77,30 @@ test("an artifact on a page loads its files and can use the runtime", ["WEB-1", 
   await page.context().close();
 });
 
+test("an artifact can use what 3D models need", ["WEB-4"], async (h, browser) => {
+  const p = await person(h);
+  const { page, frame } = await screen(h, browser, p.session, await install(p));
+  const failed = await frame.evaluate(async () => {
+    const blob = (text: string) => URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
+    const needs: Record<string, () => Promise<boolean>> = {
+      "read its own file": async () => new Uint8Array(await (await fetch("dot.png")).arrayBuffer())[1] === 0x50,
+      "read a blob: address": async () => (await (await fetch(blob("x"))).text()) === "x",
+      "run WebAssembly": async () => (await WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))).instance instanceof WebAssembly.Instance,
+      "start a worker": () => new Promise((resolve, reject) => {
+        const worker = new Worker(blob("postMessage(true)"));
+        worker.onmessage = ({ data }) => resolve(data);
+        worker.onerror = () => reject(new Error("the worker did not start"));
+        setTimeout(() => reject(new Error("the worker did not answer")), 5000);
+      }),
+    };
+    const failed: string[] = [];
+    for (const [name, need] of Object.entries(needs)) if (!(await need().catch(() => false))) failed.push(name);
+    return failed;
+  });
+  assert.deepEqual(failed, []);
+  await page.context().close();
+});
+
 test("only the artifact's own window can use its session", ["WEB-3"], async (h, browser) => {
   const p = await person(h);
   const artifact = await install(p);

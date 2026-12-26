@@ -1,5 +1,8 @@
 // A 3D model from a binary file, shown inside the protected frame, with notes from two people.
 import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Browser, FrameLocator, Page } from "playwright-core";
@@ -49,6 +52,24 @@ async function picture(s: Someone) {
     return { covered: covered / (data.length / 4), striped: striped / (data.length / 4) };
   }, png);
 }
+
+test("a folder of 25,000,000 bytes can be installed, and a larger one is refused clearly", async () => {
+  const ann = await someone("ann");
+  const temp = mkdtempSync(join(tmpdir(), "aap-large-"));
+  try {
+    cpSync(folder, temp, { recursive: true });
+    writeFileSync(join(temp, "large.bin"), Buffer.alloc(25_000_000 - 200_000, 200));
+    await ann.page.locator("#folder").setInputFiles(temp);
+    await ann.page.waitForURL(/\/a\//, { timeout: 30_000 });
+    await ann.app.getByRole("heading", { name: "Mug design" }).waitFor();
+    await ann.page.goto(host.url);
+    writeFileSync(join(temp, "large.bin"), Buffer.alloc(121_000_000, 200));
+    await ann.page.locator("#folder").setInputFiles(temp);
+    await ann.page.getByText("This is too large for this host.").waitFor({ timeout: 30_000 });
+  } finally {
+    rmSync(temp, { recursive: true });
+  }
+});
 
 test("a model from a binary file is drawn, and people pin notes to it", async () => {
   const [ann, ben] = await Promise.all(["ann", "ben"].map(someone)) as [Someone, Someone];

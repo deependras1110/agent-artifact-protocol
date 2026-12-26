@@ -3,8 +3,8 @@
 Good ideas that version one does not need. Nothing here is promised.
 
 ## Storage
+- Files that people add, such as pictures and 3D models. This comes first after version one
 - Changing several records as one step
-- Files and images
 - Record history and undo
 - Counting records without reading them
 - Language-aware sorting

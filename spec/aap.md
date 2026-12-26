@@ -76,6 +76,7 @@ There is no field for who can see the artifact, because the builder does not dec
 - **DESC-11** An artifact MUST NOT contain secrets, such as database keys. _(Not testable: a runtime cannot recognize every secret inside code.)_
 - **DESC-12** A runtime MUST NOT present `madeBy` as verified. _(Not testable: this concerns what a runtime shows on screen.)_
 - **DESC-13** If a runtime offers a way to copy an artifact's code or other people's records to someone other than the owner, it MUST NOT do so for a restricted artifact. _(Not testable: this version defines no such feature.)_
+- **DESC-14** A runtime MUST accept an artifact whose files add up to 25,000,000 bytes, not counting `aap.json`. Text counts as UTF-8, and a file sent as Base64 counts by its own size. The runtime MAY refuse more, with `limit_exceeded`.
 
 ## 3. Messages and sessions
 
@@ -324,13 +325,13 @@ A field that is in use can never be removed. To retire one, keep it and set `dep
 
 An export is one JSON object ([export.schema.json](schema/export.schema.json)).
 
-- `export/mine` returns the records that the person wrote.
+- `export/mine` returns the records that the person created, as they are now. It leaves out records that the person only edited. In a shared spreadsheet with a record for each cell, a cell belongs to whoever filled it in first. A runtime SHOULD say this where it offers the export.
 - `export/all` returns everything: code, description, sharing, people and all records.
 
 Everything includes records that only their author can read. "Private" in this spec means hidden from other people who use the artifact, not from the owner. Whoever operates the runtime can also read stored data.
 
-- **EXP-1** Anyone signed in MUST be able to export the records they wrote, restricted or not, for as long as the artifact exists. This stays true after they lose access.
-- **EXP-2** `export/mine` MUST NOT include other people's records, or the artifact's code, sharing or people. If the person has no access and wrote nothing, it returns `not_found`.
+- **EXP-1** Anyone signed in MUST be able to export the records they created, restricted or not, for as long as the artifact exists. This stays true after they lose access.
+- **EXP-2** `export/mine` MUST NOT include other people's records, or the artifact's code, sharing or people. If the person has no access and created nothing, it returns `not_found`.
 - **EXP-3** The owner MUST be able to export everything, restricted or not.
 - **EXP-4** An export MUST match its JSON Schema, and hold each record exactly as it is stored.
 - **EXP-5** `people` in a full export MUST list everyone named in the records and sharing, with their issuer and subject if they signed in through a provider. A later runtime needs this to match people. It is personal data, so the owner should handle it with care.
@@ -365,5 +366,12 @@ window.parent.postMessage({ jsonrpc: "2.0", id: 1, method: "identity/me" }, "*")
 - **WEB-1** The runtime MUST accept messages in this way as soon as the artifact's code runs, and send answers and notifications back as objects, not text.
 - **WEB-2** The runtime MUST let an artifact use inline scripts and styles, and load its own scripts, styles and images by relative path.
 - **WEB-3** The runtime MUST ignore messages from any other window, including frames inside the artifact.
+- **WEB-4** The runtime MUST let an artifact do the following, which 3D models and other heavy content need. None of it reaches the network, and SEC-2 applies inside it too:
+  - read its own files by relative path with `fetch`
+  - read `blob:` addresses that it made itself, with `fetch`
+  - compile and run WebAssembly
+  - start a worker from a `blob:` address that it made itself
+
+A worker cannot start from one of the artifact's files directly, because the frame has no origin of its own. The artifact can read the file and start the worker from a `blob:` address.
 
 An artifact has no cookies or browser storage, and cannot open windows or dialogs. It should not rely on them.
