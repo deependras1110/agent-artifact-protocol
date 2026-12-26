@@ -1,6 +1,6 @@
 # Agent Artifact Protocol (AAP)
 
-An open standard for how artifacts made by AI (documents, games, small apps) are described, run, stored, secured and shared.
+An open standard for how artifacts made by AI are described, run, stored, secured and shared. An artifact is anything made to be opened on the web, such as a document, spreadsheet, game, 3D model or application.
 
 Status: version 0.1, a draft. Nothing is stable yet, and no packages are published.
 
@@ -44,7 +44,7 @@ Add the [MCP server](packages/mcp/README.md) to Claude, ChatGPT or another AI ap
 npm run artifact -- new ../team-list --name "Team list"
 ```
 
-This copies a small working app into a new folder. The [SDK's README](packages/sdk/README.md) explains the rest.
+This copies a small working artifact into a new folder. The [SDK's README](packages/sdk/README.md) explains the rest.
 
 The reference runtime exists to prove the spec. Do not use it for real data yet.
 

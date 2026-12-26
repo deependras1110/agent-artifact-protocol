@@ -7,12 +7,12 @@ An artifact cannot load anything from the network, so each artifact carries its 
 ## Start
 
 ```sh
-npm run artifact -- new ../team-list --name "Team list"  # a small working app
+npm run artifact -- new ../team-list --name "Team list"  # a small working artifact
 npm run artifact -- check ../team-list                   # says what is wrong with aap.json and the files
 AAP_LOCAL_NAME="Your name" npm start                     # open http://localhost:4600 and choose the folder
 ```
 
-Then change `aap.json`, which says what is stored and who may do what, and `app.js`, which is the app.
+Then change `aap.json`, which says what is stored and who may do what, and `app.js`, which is the artifact's code.
 
 ## Use
 
@@ -47,7 +47,7 @@ A record has `id`, `version`, `author`, `createdAt`, `updatedBy`, `updatedAt` an
 
 ## When something goes wrong
 
-Every function fails with an `ArtifactError`. Its `code` is one from the [spec](../../spec/aap.md#error-codes), or `no_answer` or `no_runtime`. These need a decision from your app:
+Every function fails with an `ArtifactError`. Its `code` is one from the [spec](../../spec/aap.md#error-codes), or `no_answer` or `no_runtime`. These need a decision from your code:
 
 - **`conflict`**: someone changed the record first. `error.latest` is the record as it is now. Show it, and let the person decide.
 - **`no_answer` after `create`**: the SDK already tried three times without saving twice. To let the person try again, make a key with `newKey()`, and pass the same one as `retryKey` until it succeeds.

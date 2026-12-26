@@ -26,8 +26,8 @@ export function createServer({ runtime, session, url }: Options): McpServer {
     { name: "agent-artifact-protocol", version: "0.1.0" },
     {
       instructions:
-        "Makes small apps and documents that people can use together, with sign-in, shared storage and permissions built in. " +
-        "Use it when someone wants an app, tracker, game, page or document that keeps data or is shared with others. Call read_guide before you write or change one.",
+        "Makes artifacts: anything to be opened on the web, such as a document, spreadsheet, game, 3D model or application. They come with sign-in, shared storage and permissions built in. " +
+        "Use it when someone wants something like that, above all if it keeps data or is shared with others. Call read_guide before you write or change one.",
     },
   );
 
@@ -77,7 +77,7 @@ export function createServer({ runtime, session, url }: Options): McpServer {
 
   server.registerTool("read_guide", {
     title: "Read how to make an artifact",
-    description: "Returns the rules for artifacts, the format of aap.json, how to use sdk.js, and a complete starter app. Read it once before you create or change an artifact.",
+    description: "Returns the rules for artifacts, the format of aap.json, how to use sdk.js, and a complete starter artifact. Read it once before you create or change an artifact.",
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, () => say(guide));
 

@@ -1,4 +1,4 @@
-// The whole app. sdk.js talks to the runtime. aap.json says what is stored and who may do what.
+// All of the artifact's own code. sdk.js talks to the runtime. aap.json says what is stored and who may do what.
 import { connect, newKey } from "./sdk.js";
 
 const artifact = connect();

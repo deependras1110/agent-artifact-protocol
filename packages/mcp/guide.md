@@ -1,6 +1,6 @@
 # How to make an artifact
 
-An artifact is a small web app or document that a group can use together. It is a set of files. One of them is `aap.json`, which describes it. The runtime does sign-in, storage, sharing and permission checks, so the code never does.
+An artifact is anything made to be opened on the web, such as a document, spreadsheet, game, 3D model or application. One person can use it, or a group together. It is a set of files. One of them is `aap.json`, which describes it. The runtime does sign-in, storage, sharing and permission checks, so the code never does.
 
 ## Steps
 

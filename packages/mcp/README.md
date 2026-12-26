@@ -1,6 +1,6 @@
 # MCP server
 
-Lets an AI make artifacts and change them, for people who do not write code. Ask for "a list where my team tracks who brings what", and get a link to a working app with sign-in, shared storage and permissions.
+Lets an AI make artifacts and change them, for people who do not write code. Ask for "a list where my team tracks who brings what", and get a link to a working artifact with sign-in, shared storage and permissions.
 
 It runs on your own computer, for one person. It exists to prove the spec. Do not use it for real data yet.
 
@@ -50,7 +50,7 @@ The links work while an AI app with this server is running. To open your artifac
 
 | Tool | What it does |
 | --- | --- |
-| `read_guide` | Returns the rules, the format of `aap.json`, how to use the SDK, and the starter app |
+| `read_guide` | Returns the rules, the format of `aap.json`, how to use the SDK, and the starter artifact |
 | `create_artifact` | Installs a new artifact, private to you |
 | `list_artifacts` | Lists the artifacts that you own |
 | `get_artifact` | Returns an artifact's files |
@@ -64,7 +64,7 @@ This limits the tools, not the AI app. An AI that can also run commands on your 
 
 ## Known limits
 
-- Tried with real AIs once, by one person on macOS, on December 25, 2026. Claude Code made an app, and the ChatGPT desktop app added a feature to it. All records, authors and permissions stayed. A change with looser access waited for approval. What changed after that test has not been tried with a real AI.
+- Tried with real AIs once, by one person on macOS, on December 25, 2026. Claude Code made an artifact, and the ChatGPT desktop app added a feature to it. All records, authors and permissions stayed. A change with looser access waited for approval. What changed after that test has not been tried with a real AI.
 - Not tested: Codex, Claude Desktop, Windows, and whether several people keep their access when an AI changes an artifact.
 - The automated tests use a real MCP client on Linux, but fixed inputs.
 - Each AI gives its own name for `madeBy`, and nothing checks that it is true.
