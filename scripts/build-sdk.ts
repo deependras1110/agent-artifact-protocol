@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import ts from "typescript";
 
 const root = new URL("../", import.meta.url);
-const COPIES = ["packages/create/template/sdk.js", "artifacts/project-updates/sdk.js"];
+const COPIES = ["packages/create/template/sdk.js", "artifacts/project-updates/sdk.js", "artifacts/shared-sheet/sdk.js", "artifacts/model-notes/sdk.js"];
 
 const { version } = JSON.parse(readFileSync(new URL("packages/sdk/package.json", root), "utf8"));
 const { outputText } = ts.transpileModule(readFileSync(new URL("packages/sdk/src/index.ts", root), "utf8"), {

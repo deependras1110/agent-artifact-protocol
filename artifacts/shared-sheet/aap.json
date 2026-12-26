@@ -1,0 +1,24 @@
+{
+  "aap": "0.1",
+  "id": "shared-sheet",
+  "name": "Shared sheet",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "description": "A small spreadsheet with formulas that several people can fill in at the same time.",
+  "madeBy": [{ "type": "agent", "name": "Claude" }],
+  "collections": {
+    "cells": {
+      "description": "One record for each cell that was ever filled in. An emptied cell keeps its record, with empty text.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "cell": { "type": "string", "maxLength": 8, "description": "Such as B2" },
+          "text": { "type": "string", "maxLength": 1000, "description": "What the person typed. A formula starts with =" }
+        },
+        "required": ["cell", "text"]
+      },
+      "unique": ["cell"],
+      "access": { "read": ["viewer"], "create": ["contributor"], "update": ["contributor"], "delete": [] }
+    }
+  }
+}
