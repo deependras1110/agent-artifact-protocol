@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Mug design</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<div id="view">
+  <canvas tabindex="0" aria-label="3D model of a mug. Drag or use the arrow keys to turn it, and plus and minus to zoom."></canvas>
+  <div id="pins"></div>
+</div>
+<aside>
+  <h1>Mug design</h1>
+  <p id="about">Drag to turn the model, and scroll to zoom.</p>
+  <p id="notice" role="status"></p>
+  <form id="add" hidden>
+    <label for="text">Note for this place</label>
+    <input id="text" maxlength="1000" required autocomplete="off">
+    <button>Save</button> <button type="button" id="cancel">Cancel</button>
+  </form>
+  <ol id="notes"></ol>
+</aside>
+<script type="module" src="app.js"></script>
+</body>
+</html>

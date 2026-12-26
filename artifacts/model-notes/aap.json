@@ -1,0 +1,24 @@
+{
+  "aap": "0.1",
+  "id": "model-notes",
+  "name": "Mug design",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "description": "A 3D model that people can turn around, with notes pinned to places on it.",
+  "madeBy": [{ "type": "agent", "name": "Claude" }],
+  "collections": {
+    "notes": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "maxLength": 1000 },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "z": { "type": "number" }
+        },
+        "required": ["text", "x", "y", "z"]
+      },
+      "access": { "read": ["viewer"], "create": ["contributor"], "update": ["author"], "delete": ["author", "owner"] }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; --stage: light-dark(#e9edf0, #202428); }
+[hidden] { display: none !important; }
+body { margin: 0; display: flex; flex-wrap: wrap; min-height: 100vh; }
+#view { position: relative; flex: 3 1 20rem; min-height: 60vh; background: var(--stage); overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:focus-visible { outline: 2px solid #2f6fde; outline-offset: -2px; }
+#pins span { position: absolute; width: 1.5rem; height: 1.5rem; margin: -.75rem; line-height: 1.5rem; text-align: center; border-radius: 50%; background: #1d4fae; color: #fff; font-size: .8rem; pointer-events: none; }
+#pins .behind { opacity: .3; }
+#pins .new { background: #a3340f; }
+aside { flex: 1 1 16rem; padding: 1rem; }
+h1 { font-size: 1.3rem; margin: 0; }
+input, button { font: inherit; }
+#text { display: block; width: 100%; box-sizing: border-box; margin: .25rem 0 .5rem; }
+#notes { padding-left: 1.5rem; }
+#notes li { margin-bottom: .75rem; overflow-wrap: anywhere; }
+#notes small { display: block; opacity: .8; }
