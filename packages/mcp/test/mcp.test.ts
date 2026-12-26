@@ -1,10 +1,11 @@
 // Runs the server the way an AI app does: as a program, through a real MCP client.
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
@@ -27,11 +28,11 @@ const freePort = () => new Promise<number>((done) => {
   });
 });
 
-async function connect(db: string, port: number, mode: "legacy" | "auto" = "legacy") {
+async function connect(db: string, port: number, mode: "legacy" | "auto" = "legacy", settings: Record<string, string> = {}) {
   const client = new Client({ name: "test", version: "1" }, { versionNegotiation: { mode } });
   await client.connect(new StdioClientTransport({
     command: process.execPath, args: ["--disable-warning=ExperimentalWarning", main], cwd: temp, stderr: "inherit",
-    env: { PATH: process.env["PATH"]!, HOME: temp, AAP_DB: join(temp, db), AAP_PORT: String(port), AAP_LOCAL_NAME: "Ann" },
+    env: { PATH: process.env["PATH"]!, HOME: temp, AAP_DB: join(temp, db), AAP_PORT: String(port), AAP_LOCAL_NAME: "Ann", ...settings },
   }));
   open.push(client);
   const use = async (name: string, args: Record<string, unknown> = {}) => {
@@ -130,6 +131,51 @@ test("every AI that makes or changes an artifact is named in it, once", async ()
   const full = Array.from({ length: 20 }, (_, i) => ({ type: "person", name: `Person ${i}` }));
   assert.deepEqual(await makers(await create(withMakers(full))), full);
   for (const wrong of ["Claude", [null], [{ type: "agent", name: 5 }]]) assert.match((await use("create_artifact", { files: withMakers(wrong) })).text, /madeBy/);
+});
+
+test("an AI can take files from the folder that the person chose, and from nowhere else", async () => {
+  const folder = join(temp, "files");
+  mkdirSync(join(folder, "models/.private"), { recursive: true });
+  const bytes = Buffer.from([0x67, 0x6c, 0x54, 0x46, 0, 255, 254, 128]);
+  for (const name of ["mug.glb", "models/cup.glb", ".env", "models/.private/key", "../secret.txt"]) writeFileSync(join(folder, name), bytes);
+  writeFileSync(join(folder, "notes.txt"), "héllo");
+  symlinkSync("../secret.txt", join(folder, "out.glb"));
+  symlinkSync("..", join(folder, "up"));
+  symlinkSync(".env", join(folder, "env.glb"));
+  symlinkSync("mug.glb", join(folder, "same.glb"));
+  writeFileSync(join(folder, "large.bin"), "");
+  truncateSync(join(folder, "large.bin"), 25_000_001);
+
+  const { use, create } = await connect("files.db", await freePort(), "legacy", { AAP_FILES: folder });
+  const artifact = await create([...starter, { path: "model.glb", from: "mug.glb" }, { path: "notes.txt", from: "notes.txt" }] as any);
+  const add = (from: string, base_revision: number) => use("update_artifact", { artifact, base_revision, write: [{ path: "added.glb", from }] });
+  for (const [i, name] of ["models/cup.glb", "same.glb"].entries()) assert.match((await add(name, i + 1)).text, new RegExp(`revision ${i + 2}`));
+  const got = await use("get_artifact", { artifact });
+  assert.match(got.text, /model\.glb \(not text\)/);
+  assert.match(got.text, /----- notes\.txt -----\nhéllo/);
+  const db = new DatabaseSync(join(temp, "files.db"), { readOnly: true });
+  const files = JSON.parse((db.prepare("SELECT files FROM artifacts").get() as any).files);
+  db.close();
+  for (const path of ["model.glb", "added.glb"]) assert.deepEqual(Buffer.from(files.find((f: any) => f.path === path).base64, "base64"), bytes);
+
+  for (const name of ["../secret.txt", "out.glb", "up/secret.txt", "up/files/mug.glb/../../secret.txt", ".env", "env.glb", "models/.private/key", join(folder, "mug.glb"), "gone.glb", "models", "", ".", "large.bin"]) {
+    const { failed, text } = await add(name, 3);
+    assert.ok(failed, name);
+    assert.match(text, /cannot be used/, name);
+  }
+  // A link that leads outside looks the same as a file that is not there.
+  const answer = async (name: string) => (await add(name, 3)).text.replace(name, "");
+  assert.equal(await answer("out.glb"), await answer("gone.glb"));
+  for (const file of [{ path: "x" }, { path: "x", text: "", from: "mug.glb" }]) assert.match((await use("update_artifact", { artifact, base_revision: 3, write: [file] })).text, /either "text" or "from"/);
+  assert.match((await use("get_artifact", { artifact })).text, /^Revision 3\./);
+});
+
+test("without a chosen folder, an AI cannot take any file", async () => {
+  const { use } = await connect("no-files.db", await freePort());
+  const { failed, text } = await use("create_artifact", { files: [...starter, { path: "a.glb", from: "a.glb" }] });
+  assert.ok(failed);
+  assert.match(text, /AAP_FILES/);
+  assert.match((await use("list_artifacts")).text, /no artifacts/);
 });
 
 test("a plain document does not get the SDK", async () => {

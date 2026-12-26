@@ -11,6 +11,8 @@ const env = process.env;
 // An AI app starts this in a folder of its own choice, so the data has a fixed place.
 const path = resolve(env["AAP_DB"] || join(homedir(), ".aap", "aap.db"));
 const port = Number(env["AAP_PORT"] || 4600);
+// Unset means that the AI cannot take any file.
+const folder = env["AAP_FILES"] ? resolve(env["AAP_FILES"]) : undefined;
 const localAccount = env["AAP_LOCAL_NAME"] || userInfo().username;
 
 mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
@@ -20,7 +22,7 @@ const screen = new Screen({ path, port, localAccount });
 // Standard output belongs to MCP, so messages for people go to standard error.
 if (!(await screen.url())) console.error(`Port ${port} is used by another program, so artifacts cannot be opened. Set AAP_PORT to another number.`);
 
-serveStdio(() => createServer({ runtime, session, url: () => screen.url() }), { onerror: (error) => console.error(error) });
+serveStdio(() => createServer({ runtime, session, url: () => screen.url(), folder }), { onerror: (error) => console.error(error) });
 
 process.stdin.once("close", () => {
   screen.close();

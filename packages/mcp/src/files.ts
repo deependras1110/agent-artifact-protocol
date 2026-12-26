@@ -10,7 +10,7 @@ const MAX_MAKERS = 20;
 export class Mistake extends Error {}
 
 export interface Changes {
-  write: { path: string; text: string }[];
+  write: ArtifactFile[];
   edit: { path: string; old_text: string; new_text: string }[];
   remove: string[];
 }
@@ -48,7 +48,7 @@ export function change(files: ArtifactFile[], { write, edit, remove }: Changes):
   for (const file of write) {
     if (written.has(file.path)) throw new Mistake(`"write" has ${file.path} twice.`);
     written.add(file.path);
-    result.set(file.path, { path: file.path, text: file.text });
+    result.set(file.path, file);
   }
   for (const { path, old_text, new_text } of edit) {
     if (written.has(path)) throw new Mistake(`${path} is in both "write" and "edit". Use one of them.`);

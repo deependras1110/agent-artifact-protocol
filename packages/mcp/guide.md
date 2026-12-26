@@ -9,6 +9,8 @@ An artifact is anything made to be opened on the web, such as a document, spread
 3. Call `create_artifact` with all files. Leave out `sdk.js`, because the newest one is added if your code imports it. If something is wrong with `aap.json`, you get a list. Fix it and call again.
 4. Give the person the link, and ask them to try it. Nothing has run your code yet, so do not say that it works.
 
+A file that is not text, such as a 3D model or picture, cannot be sent as text. Ask the person to put it in the folder that they chose for you, and send `"from"` with its name there in place of `"text"`. If no folder is set, the reply says what the person must do.
+
 A plain document needs only `aap.json` and its HTML file, with no `collections` and no SDK.
 
 To change an artifact, call `get_artifact` first, then `update_artifact`. Stored records stay as they are. So:

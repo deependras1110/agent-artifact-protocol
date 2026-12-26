@@ -5,6 +5,7 @@ import { AapError, type Runtime } from "@aap/runtime-sqlite";
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { change, credit, DESCRIPTION, describe, Mistake, split } from "./files.ts";
+import { take } from "./folder.ts";
 import { guide, sdk } from "./guide.ts";
 
 const SDK = "sdk.js";
@@ -19,9 +20,11 @@ export interface Options {
   session: string;
   /** The address where they open artifacts, if there is one now. */
   url: () => Promise<string | undefined>;
+  /** The folder that the person chose, from which the AI may take files. */
+  folder?: string | undefined;
 }
 
-export function createServer({ runtime, session, url }: Options): McpServer {
+export function createServer({ runtime, session, url, folder }: Options): McpServer {
   const server = new McpServer(
     { name: "agent-artifact-protocol", version: "0.1.0" },
     {
@@ -73,7 +76,15 @@ export function createServer({ runtime, session, url }: Options): McpServer {
     const { description, files: others } = split(withSdk(files));
     return { description: credit(description, maker), files: others };
   }
-  const file = z.object({ path: z.string().describe("Such as index.html or images/logo.svg"), text: z.string() });
+  const file = z.object({
+    path: z.string().describe("Its place in the artifact, such as index.html or images/logo.svg"),
+    text: z.string().optional().describe("What is in the file"),
+    from: z.string().optional().describe("Instead of text, for a file such as a 3D model or picture: its place inside the folder that the person chose, such as mug.glb"),
+  });
+  const read = (files: z.infer<typeof file>[]): ArtifactFile[] => files.map(({ path, text, from }) => {
+    if ((text === undefined) === (from === undefined)) throw new Mistake(`${path} needs either "text" or "from".`);
+    return from === undefined ? { path, text: text! } : take(folder, from, path);
+  });
 
   server.registerTool("read_guide", {
     title: "Read how to make an artifact",
@@ -85,11 +96,11 @@ export function createServer({ runtime, session, url }: Options): McpServer {
     title: "Create an artifact",
     description:
       "Installs a new artifact from its files and returns a link. Only the person can open it until they share it. " +
-      "Send every file, including aap.json. Leave out sdk.js, because the newest one is added if your code imports it.",
+      "Send every file, including aap.json. Name a file that is not text with from. Leave out sdk.js, because the newest one is added if your code imports it.",
     inputSchema: z.object({ made_by: madeBy, files: z.array(file) }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, ({ made_by: maker, files }) => answer(async () => {
-    const made = call("artifacts/install", parts(files, maker));
+    const made = call("artifacts/install", parts(read(files), maker));
     return say(`Created. Artifact ID: ${made.artifact}, revision ${made.revision}.\n${await link(made.artifact)}\nThe code has not been run. Ask the person to open it and tell you if something is wrong.`);
   }));
 
@@ -137,7 +148,7 @@ export function createServer({ runtime, session, url }: Options): McpServer {
     if (!changes.write.length && !changes.edit.length && !changes.remove.length) throw new Mistake("Name at least one change in write, edit or remove.");
     const { revision, files } = load(artifact);
     if (revision !== baseRevision) throw new Mistake(`The artifact is now at revision ${revision}, so someone changed it after you read it. Call get_artifact and make your change again. Nothing was changed.`);
-    const next = { artifact, baseRevision, ...parts(change(files, changes), maker) };
+    const next = { artifact, baseRevision, ...parts(change(files, { ...changes, write: read(changes.write) }), maker) };
     try {
       const updated = call("artifacts/update", next);
       return say(`Updated to revision ${updated.revision}. Stored records were not changed.\n${await link(artifact)}\nAnyone who has it open must reload the page. The new code has not been run.`);

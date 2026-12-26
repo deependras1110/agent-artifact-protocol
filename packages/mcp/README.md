@@ -40,7 +40,10 @@ ChatGPT in a browser cannot start programs on your computer. OpenAI's [Secure MC
 | --- | --- |
 | `AAP_LOCAL_NAME` | The name that artifacts show for you. The default is your user name on this computer |
 | `AAP_DB` | The database file. The default is `.aap/aap.db` in your home folder |
+| `AAP_FILES` | A folder from which the AI may take files, with its full path. Without it, the AI can send only text |
 | `AAP_PORT` | Where you open artifacts. The default is 4600 |
+
+An AI cannot send a 3D model or a picture as text. To let it use one, set `AAP_FILES` to a folder, put the file in it, and tell the AI its name. The AI can use every file in that folder, except hidden files and links that lead outside, so keep only what you want to share there. A file can be up to 25,000,000 bytes.
 
 All AI apps that use the same database file see the same artifacts, so one can change what another made.
 
