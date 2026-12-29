@@ -30,16 +30,6 @@ Finished on December 24, 2026. The numbers below are from the last run.
 3. **The spec does not say how long a session lasts.** A runtime can keep someone signed in after their token expires. Access that the owner takes away does stop at once.
 4. **`watch` in the reference runtime works inside one process only.** A second process using the same database is not told about changes.
 
-## Choices that Deependra has not reviewed
-
-These were needed to finish and are easy to change now:
-
-- The owner deletes other people's records on the owner surface, not through artifact code ([decision 6](../decisions/0006-roles.md)).
-- A signed-in stranger is a viewer of a public artifact. They can write only where the description allows viewers to, as in a public poll ([decision 7](../decisions/0007-anonymous-and-identity.md)).
-- The owner approves looser access by sending back the exact list of changes ([decision 11](../decisions/0011-approving-looser-access.md)).
-- Runtimes are tested through a small command ([decision 12](../decisions/0012-conformance-harness.md)).
-- Unknown fields in the description are refused ([decision 14](../decisions/0014-strict-description.md)).
-
 ## Choices that affect moving users later
 
 - Record IDs are unique everywhere, and an export keeps IDs, authors and versions.

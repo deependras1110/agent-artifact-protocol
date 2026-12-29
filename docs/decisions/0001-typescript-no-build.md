@@ -1,7 +1,5 @@
 # 1. TypeScript, run directly by Node
 
-Status: Approved by Deependra on December 24, 2026. The "no build step" detail was made by Claude.
-
 ## Question
 
 Which language should the interface, tests and reference runtime use?

@@ -1,7 +1,5 @@
 # 15. The owner can delete an artifact for good
 
-Status: Deependra approved adding deletion on December 24, 2026. The details below were made by Claude and are not reviewed yet.
-
 ## Question
 
 How does an owner delete an artifact, and what happens to what other people wrote in it?

@@ -1,7 +1,5 @@
 # 8. Everyone can export what they wrote
 
-Status: Approved by Deependra on December 24, 2026.
-
 ## Question
 
 What can people always export, whatever the restrictions?

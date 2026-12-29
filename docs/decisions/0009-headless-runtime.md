@@ -1,7 +1,5 @@
 # 9. The first runtime has no screen
 
-Status: Approved by Deependra on December 24, 2026.
-
 ## Question
 
 Must the milestone 1 runtime display artifacts?

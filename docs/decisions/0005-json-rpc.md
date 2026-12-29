@@ -1,7 +1,5 @@
 # 5. JSON-RPC 2.0 messages under the types
 
-Status: Approved by Deependra on December 24, 2026.
-
 ## Question
 
 How can a runtime in any language implement the interface and be tested?

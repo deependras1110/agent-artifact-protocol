@@ -1,7 +1,5 @@
 # 6. Viewer, contributor and owner, plus author
 
-Status: Approved by Deependra on December 24, 2026. How the owner deletes any record was settled by Claude.
-
 ## Question
 
 Who can do what?

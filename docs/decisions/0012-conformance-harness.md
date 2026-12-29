@@ -1,7 +1,5 @@
 # 12. Runtimes are tested through a small command
 
-Status: Made by Claude while building milestone 1. Not reviewed by Deependra yet.
-
 ## Question
 
 How does one test suite drive any runtime, act as several people and avoid a real sign-in provider?

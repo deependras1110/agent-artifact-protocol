@@ -1,7 +1,5 @@
 # 2. Apache 2.0
 
-Status: Approved by Deependra on December 24, 2026.
-
 ## Question
 
 Which license lets any company use the standard freely?

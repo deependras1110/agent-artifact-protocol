@@ -1,7 +1,5 @@
 # Milestone 1: review, questions and plan
 
-Status: approved by Deependra on December 24, 2026, with every recommendation except the audience, which is everyone.
-Updated December 24, 2026: question 2 is answered, and question 1 now points to the [storage proposal](../proposals/storage-model.md).
 Sources: [overview.md](../overview.md) and private planning notes, called "the handoff" below. Outside sources were checked on December 24, 2026.
 
 ## 1. The project in under 10 lines
@@ -75,7 +73,7 @@ Sources: [overview.md](../overview.md) and private planning notes, called "the h
 Each has a recommended answer. "Yes to all" is enough if you agree.
 
 **1. Storage model: is it approved?**
-Open. Deependra asked for a full design first. See the [storage proposal](../proposals/storage-model.md).
+See the [storage proposal](../proposals/storage-model.md).
 
 **2. Who is version one for?**
 Answered on December 24, 2026: everyone, not only companies and developers building their own artifact tools.

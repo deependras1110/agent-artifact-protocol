@@ -1,7 +1,5 @@
 # 16. How a page talks to the runtime, and how it is locked in
 
-Status: Made by Claude while building the project update page. Not reviewed by Deependra yet.
-
 ## Question
 
 How do messages travel between an HTML artifact and the runtime, and what stops the artifact from sending data elsewhere?

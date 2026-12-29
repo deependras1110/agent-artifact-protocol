@@ -1,7 +1,5 @@
 # 14. Unknown fields in the description are refused
 
-Status: Made by Claude while building milestone 1. Not reviewed by Deependra yet.
-
 ## Question
 
 What happens when a description has a field the spec does not define?

@@ -1,7 +1,5 @@
 # 10. Artifact code and the owner use separate surfaces
 
-Status: Approved by Deependra on December 24, 2026.
-
 ## Question
 
 An artifact acts with the power of whoever opens it. How do we stop it from sharing itself?

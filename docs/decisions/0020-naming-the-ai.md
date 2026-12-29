@@ -1,7 +1,5 @@
 # 20. The MCP server adds the AI to `madeBy`
 
-Status: Made by Claude after the first test with real AIs. Not reviewed by Deependra yet.
-
 ## Question
 
 ChatGPT changed an app that Claude made, but did not add itself to `madeBy`. The guide asked for it, and nothing enforced it. How does every AI get onto the list?

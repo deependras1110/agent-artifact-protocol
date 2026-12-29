@@ -1,7 +1,5 @@
 # 13. Node's built-in SQLite
 
-Status: Approved by Deependra on December 24, 2026.
-
 ## Question
 
 Which SQLite library should the reference runtime use?

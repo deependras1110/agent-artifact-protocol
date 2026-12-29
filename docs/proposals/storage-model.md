@@ -1,6 +1,6 @@
 # Storage model: design proposal
 
-Status: approved by Deependra on December 24, 2026, including all three recommended decisions. The spec is now the source for exact rules.
+The [spec](../../spec/aap.md) is the source for exact rules.
 
 ## The proposal in short
 
@@ -199,7 +199,7 @@ I found no conflict with a "Decided" item. It changes the "Proposed" model in fo
 
 It also reverses one of my earlier suggestions, which was to leave author-only records for later. Private entries matter to ordinary people using a tracker or poll, and artifact code cannot enforce them.
 
-## Decisions for Deependra
+## Decisions
 
 **1. Approve this model as the basis for the spec?** Recommended: yes.
 

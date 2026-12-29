@@ -1,7 +1,5 @@
 # 18. What the MCP server can do, and where it runs
 
-Status: Made by Claude while building the MCP server. Not reviewed by Deependra yet.
-
 ## Question
 
 How does an AI make artifacts for someone who does not write code, and how much may it do for them?

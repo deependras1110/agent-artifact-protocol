@@ -1,7 +1,5 @@
 # 11. Looser access needs the owner to approve that exact change
 
-Status: Approved by Deependra on December 24, 2026. The message shape was made by Claude.
-
 ## Question
 
 A new code version can loosen its own rules. How does the owner approve that?

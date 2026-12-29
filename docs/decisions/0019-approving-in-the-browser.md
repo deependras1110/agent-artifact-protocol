@@ -1,7 +1,5 @@
 # 19. The owner approves looser access in the browser, not through the AI
 
-Status: Made by Claude while building the MCP server. Not reviewed by Deependra yet.
-
 ## Question
 
 [Decision 11](0011-approving-looser-access.md) says that the owner approves looser access. When an AI sends the update, how does the approval reach the runtime?

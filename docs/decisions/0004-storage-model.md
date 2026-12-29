@@ -1,7 +1,5 @@
 # 4. JSON records in collections
 
-Status: Approved by Deependra on December 24, 2026.
-
 ## Question
 
 How do artifacts save and load data?
