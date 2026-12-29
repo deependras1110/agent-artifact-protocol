@@ -5,13 +5,13 @@ const artifact = connect();
 const items = artifact.collection("items");
 const $ = (id) => document.getElementById(id);
 
-const { user, role } = await artifact.me().catch(({ message }) => {
+const { user, role, readOnly } = await artifact.me().catch(({ message }) => {
   $("notice").textContent = message;
   return { user: null, role: "viewer" };
 });
 // This only decides what to show. The runtime checks every call again, using the access rules in aap.json.
 const canWrite = role !== "viewer";
-const canDelete = (item) => role === "owner" || item.author === user?.id;
+const canDelete = (item) => !readOnly && (role === "owner" || item.author === user?.id);
 
 const live = artifact.live(["items"], load, showError);
 

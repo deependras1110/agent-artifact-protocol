@@ -7,7 +7,7 @@ const notes = artifact.collection("notes");
 const $ = (id) => document.getElementById(id);
 const say = (text) => ($("notice").textContent = text);
 
-const { user, role } = await artifact.me().catch(({ message }) => {
+const { user, role, readOnly } = await artifact.me().catch(({ message }) => {
   say(message);
   return { user: null, role: "viewer" };
 });
@@ -158,7 +158,7 @@ async function load() {
   $("notes").replaceChildren(...records.map((note) => {
     const item = document.createElement("li");
     item.append(note.data.text, Object.assign(document.createElement("small"), { textContent: names.get(note.author) ?? "Someone" }));
-    if (role === "owner" || note.author === user?.id) {
+    if (!readOnly && (role === "owner" || note.author === user?.id)) {
       const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "Delete", ariaLabel: `Delete ${note.data.text}` });
       remove.onclick = async () => {
         await notes.delete(note).catch(({ message }) => say(message));

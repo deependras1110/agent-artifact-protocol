@@ -192,7 +192,7 @@ test("the owner can export everything", ["EXP-3", "EXP-4", "EXP-5"], async (h) =
   for (const record of [...s.mine, s.theirs]) assert.deepEqual(all.records["notes"]!.find((r) => r.id === record.id), record);
   assert.deepEqual(all.files, FILES);
   assert.equal(all.description!.restricted, true);
-  assert.deepEqual(all.sharing, { owner: s.owner.id, public: false, members: [{ user: gone.user!.id, role: "viewer" }] });
+  assert.deepEqual(all.sharing, { owner: s.owner.id, public: false, publicWrite: false, members: [{ user: gone.user!.id, role: "viewer" }] });
   const people = [s.owner, s.contributor, s.viewer].map((p) => ({ id: p.id, name: p.name, issuer: "https://one.example", subject: p.subject }));
   const sort = (list: any[]) => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
   assert.deepEqual(sort(all.people!), sort(people));

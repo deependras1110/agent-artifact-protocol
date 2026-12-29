@@ -162,7 +162,7 @@ test("artifact code never sees tokens, emails or provider IDs", ["IDN-3"], async
 test("the name comes from the provider, and is never an email address", ["IDN-4", "IDN-5"], async (h) => {
   const p = await person(h, "Zoë 漢字");
   const { artifact } = await p.call("artifacts/install", { description: describe(), files: FILES });
-  assert.deepEqual(await (await p.open(artifact)).call("identity/me", {}), { user: { id: p.id, name: "Zoë 漢字" }, role: "owner" });
+  assert.deepEqual(await (await p.open(artifact)).call("identity/me", {}), { user: { id: p.id, name: "Zoë 漢字" }, role: "owner", readOnly: false });
 
   const email = `${unique("mail")}@example.com`;
   const nameless = await h.signIn(await h.token({ sub: unique("sub"), email, preferred_username: email }));
@@ -175,7 +175,7 @@ test("the name comes from the provider, and is never an email address", ["IDN-4"
 test("each person sees who they are", ["IDN-5"], async (h) => {
   const s = await setup(h);
   for (const [opened, p, role] of [[s.asOwner, s.owner, "owner"], [s.asContributor, s.contributor, "contributor"], [s.asViewer, s.viewer, "viewer"]] as const) {
-    assert.deepEqual(await opened.call("identity/me", {}), { user: { id: p.id, name: p.name }, role });
+    assert.deepEqual(await opened.call("identity/me", {}), { user: { id: p.id, name: p.name }, role, readOnly: false });
   }
 });
 

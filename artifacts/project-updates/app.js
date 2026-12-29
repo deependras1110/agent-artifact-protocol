@@ -9,6 +9,7 @@ const $ = (selector) => document.querySelector(selector);
 
 let me;
 let role;
+let readOnly;
 let shown = PAGE;
 /** What is being edited, by record ID: { version, text, status, changed }. Kept apart from the page, so that a refresh loses nothing. */
 const edits = new Map();
@@ -66,7 +67,7 @@ function byline(record) {
 }
 
 function buttons(collection, record) {
-  const mine = me?.id === record.author;
+  const mine = !readOnly && me?.id === record.author;
   return el("div", { className: "row" },
     mine && el("button", { type: "button", textContent: "Edit", onclick: () => {
       edits.set(record.id, { version: record.version, text: record.data.text, status: record.data.status });
@@ -198,7 +199,7 @@ $("#more").addEventListener("click", () => {
 });
 
 void attempt(async () => {
-  ({ user: me, role } = await artifact.me());
+  ({ user: me, role, readOnly } = await artifact.me());
   $("#post").hidden = !canWrite();
   if (!canWrite()) notice(me ? "You can read this page. Ask the owner if you want to post." : "Sign in to take part.");
   live = artifact.live(["updates", "comments"], load, (error) => notice(error.message));

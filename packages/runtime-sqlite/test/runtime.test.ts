@@ -1,6 +1,7 @@
 // Tests for things that belong to this runtime and not to the spec.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +27,22 @@ function call(runtime: Runtime, session: string, method: string, params: object)
   if (response.error) throw Object.assign(new Error(response.error.message), response.error.data);
   return response.result;
 }
+
+test("a database from before publicWrite opens, and its public artifacts are read-only for strangers", () => {
+  const path = join(folder, "old.db");
+  let runtime = new Runtime({ path, localAccount: "Ann" });
+  const { artifact } = call(runtime, runtime.signInLocally(), "artifacts/install", { description, files });
+  call(runtime, runtime.signInLocally(), "sharing/setPublic", { artifact, public: true, publicWrite: true });
+  runtime.close();
+  const db = new DatabaseSync(path);
+  db.exec("ALTER TABLE artifacts DROP COLUMN publicWrite");
+  db.close();
+
+  runtime = new Runtime({ path, localAccount: "Ann" });
+  const { public: isPublic, publicWrite } = call(runtime, runtime.signInLocally(), "sharing/get", { artifact });
+  assert.deepEqual([isPublic, publicWrite], [true, false]);
+  runtime.close();
+});
 
 test("one person can use a local account, and data survives a restart", () => {
   const path = join(folder, "local.db");

@@ -79,7 +79,7 @@ export interface Live {
 
 export interface Artifact {
   /** Who is using the artifact. `user` is null for someone who is not signed in. */
-  me(): Promise<{ user: User | null; role: Role }>;
+  me(): Promise<{ user: User | null; role: Role; readOnly: boolean }>;
   /** The names of people, by ID, such as the `author` of a record. IDs that the runtime does not know are left out. */
   names(ids: Iterable<string>): Promise<Map<string, string>>;
   /** A collection that aap.json lists. */

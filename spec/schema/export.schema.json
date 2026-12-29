@@ -67,6 +67,7 @@
       "required": [
         "owner",
         "public",
+        "publicWrite",
         "members"
       ],
       "additionalProperties": false,
@@ -75,6 +76,9 @@
           "type": "string"
         },
         "public": {
+          "type": "boolean"
+        },
+        "publicWrite": {
           "type": "boolean"
         },
         "members": {

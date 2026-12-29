@@ -132,7 +132,7 @@ Returns the spec version (`aap`) and the optional features that the runtime offe
 
 An artifact can ask who is using it. It never learns how that person signed in.
 
-- `identity/me` returns `user`, with an `id` and `name`, and the person's `role`. For someone without an account, `user` is `null`.
+- `identity/me` returns `user`, with an `id` and `name`, the person's `role`, and `readOnly`. For someone without an account, `user` is `null`. `readOnly` lets a page hide buttons that would not work.
 - `identity/users` takes up to 100 user IDs and returns the `id` and `name` of each person it can find.
 
 Rules:
@@ -144,6 +144,7 @@ Rules:
 - **IDN-5** `identity/me` MUST describe the person whose session it is.
 - **IDN-6** `identity/users` MUST leave out people who have never had a role in the artifact or written in it.
 - **IDN-7** The runtime MUST protect the sign-in flow itself, for example with `state`, `nonce` and PKCE. _(Not testable: the tests start from a finished ID token, because every provider has its own sign-in pages.)_
+- **IDN-8** `readOnly` in `identity/me` MUST be `true` for a person who may change nothing because of PER-5 or PER-9, and `false` for everyone else.
 
 A runtime used by one person on their own computer MAY use a single local account with no sign-in provider.
 
@@ -310,13 +311,19 @@ Each role includes the ones above it in this table. `author` is not a role. An e
 - **PER-4** The runtime MUST NOT make an artifact public, or give anyone access, unless the owner chose it.
 - **PER-5** A person without an account MUST be able to read a public artifact as a viewer, MUST NOT open one that is not public, and MUST NOT create, update or delete anything.
 - **PER-6** A signed-in person without a role of their own MUST have the `viewer` role in a public artifact.
+- **PER-9** That person MUST NOT create, update or delete anything, not even records that they created earlier, unless the owner turned on `publicWrite`. If it is on, they MUST be able to do what the description allows viewers and authors to do, and no more.
+- **PER-10** `publicWrite` MUST be off unless the owner's last `sharing/setPublic` turned it on.
+
+The description says what viewers may do, and its author may be an AI. The owner decides whether that also holds for strangers. People whom the owner gave a role are not affected.
 
 ### Sharing
 
-- `sharing/get` returns the owner, whether the artifact is public, and its members.
+- `sharing/get` returns the owner, `public`, `publicWrite`, and the members.
 - `sharing/grant` gives a `user` the role `viewer` or `contributor`, or changes it.
 - `sharing/revoke` takes a person's role away.
-- `sharing/setPublic` turns public access on or off.
+- `sharing/setPublic` takes `public` and an optional `publicWrite`, which is `false` if it is left out. `publicWrite` without `public` is refused with `invalid_params`.
+
+Before a tool turns on `publicWrite`, it SHOULD show the owner what the description would let strangers do.
 
 - **PER-7** `sharing/grant` and `sharing/revoke` MUST NOT change the owner's role.
 

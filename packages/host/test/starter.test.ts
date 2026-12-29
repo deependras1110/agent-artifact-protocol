@@ -49,7 +49,10 @@ test("the starter works for a team as it is", async () => {
   await ann.page.getByRole("button", { name: "Share", exact: true }).click();
   await ann.page.locator("#members li", { hasText: "Ben Example" }).waitFor();
   await ann.page.locator("#public").click();
-  await ann.page.getByRole("button", { name: "Continue" }).click();
+  await Promise.all([
+    ann.page.waitForResponse((r) => r.request().postData()?.includes("sharing/setPublic") ?? false),
+    ann.page.getByRole("button", { name: "Continue" }).click(),
+  ]);
   await Promise.all([ben, visitor].map((s) => s.page.goto(ann.page.url())));
 
   // Ben adds two items. Everyone sees them, with his name.

@@ -28,6 +28,8 @@ The host listens only on this computer. To let others in, put a web server with 
 
 To share an artifact, the other person signs in once and gives you the user ID on their home page.
 
+If you make an artifact public, anyone with the link can read it. A second box lets everyone who signs in take part, and shows what they could do before you agree.
+
 ## Changes that wait for the owner
 
 An AI can send a new version through the [MCP server](../mcp/README.md). If that version gives more people access to existing records, it waits at `/approve/<artifact>` until the owner approves it. The page of the artifact shows the owner a notice with a link, when it opens and when they come back to it.

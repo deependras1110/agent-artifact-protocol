@@ -64,7 +64,7 @@ test("an artifact on a page loads its files and can use the runtime", ["WEB-1", 
   ]);
   assert.deepEqual(loaded, ["é", 7, "rgb(1, 2, 3)", 1]);
   const early = await frame.waitForFunction(() => (window as any).received.find((m: any) => m.id === "early"), undefined, { timeout: 5000 });
-  assert.deepEqual((await early.jsonValue()).result, { user: { id: p.id, name: "Olive" }, role: "owner" });
+  assert.deepEqual((await early.jsonValue()).result, { user: { id: p.id, name: "Olive" }, role: "owner", readOnly: false });
 
   const { features } = (await ask(frame, "runtime/info", {})).result;
   if (features.includes("storage.watch")) await ask(frame, "storage/watch", { collection: "notes" });
@@ -215,6 +215,6 @@ test("a public artifact can be shown to someone without an account, and a privat
   await page.context().close();
   await p.call("sharing/setPublic", { artifact, public: true });
   const shown = await screen(h, browser, null, artifact);
-  assert.deepEqual((await ask(shown.frame, "identity/me", {})).result, { user: null, role: "viewer" });
+  assert.deepEqual((await ask(shown.frame, "identity/me", {})).result, { user: null, role: "viewer", readOnly: true });
   await shown.page.context().close();
 });

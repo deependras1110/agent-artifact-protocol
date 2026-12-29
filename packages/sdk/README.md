@@ -22,7 +22,7 @@ import { connect } from "./sdk.js";
 const artifact = connect();
 const notes = artifact.collection("notes"); // listed in aap.json
 
-const { user, role } = await artifact.me(); // user is null for someone who is not signed in
+const { user, role, readOnly } = await artifact.me(); // user is null for someone who is not signed in
 
 const live = artifact.live(["notes"], async () => {
   const { records } = await notes.list({ orderBy: { field: "$createdAt", direction: "desc" }, max: 100 });
@@ -37,7 +37,7 @@ await notes.delete(newer);
 
 | Function | What it does |
 | --- | --- |
-| `artifact.me()` | Who is using the artifact, and their role |
+| `artifact.me()` | Who is using the artifact, their role, and `readOnly`: whether to hide everything that changes something |
 | `artifact.names(ids)` | The names of people, as a `Map` by ID |
 | `artifact.live(collections, load, onError)` | Runs `load` now and after every change. Returns `refresh()` and `stop()` |
 | `artifact.collection(name)` | `get`, `list`, `create`, `update` and `delete` for one collection |

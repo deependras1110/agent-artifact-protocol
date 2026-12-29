@@ -52,7 +52,7 @@ test("someone who may create but not read still gets their new record back", ["P
 test("a new artifact is private", ["PER-2", "PER-4"], async (h) => {
   const s = await setup(h);
   const fresh = (await s.owner.call("artifacts/install", { description: describe(notes()), files: FILES })).artifact;
-  assert.deepEqual(await s.owner.call("sharing/get", { artifact: fresh }), { owner: s.owner.id, public: false, members: [] });
+  assert.deepEqual(await s.owner.call("sharing/get", { artifact: fresh }), { owner: s.owner.id, public: false, publicWrite: false, members: [] });
   for (const p of [s.contributor, s.viewer, s.stranger]) await fails(p.open(fresh), "not_found");
   await fails(h.open(null, fresh), "not_found");
 });
@@ -89,9 +89,9 @@ test("people without an account can only read public artifacts", ["PER-5"], asyn
   const s = await setup(h, notes({ ...OPEN, create: ["viewer"], update: ["viewer"], delete: ["viewer"] }));
   const record = await s.asContributor.create({ text: "hello" });
   await fails(h.open(null, s.artifact), "not_found");
-  await s.owner.call("sharing/setPublic", { artifact: s.artifact, public: true });
+  await s.owner.call("sharing/setPublic", { artifact: s.artifact, public: true, publicWrite: true });
   const session = await h.open(null, s.artifact);
-  assert.deepEqual(await h.call(session, "identity/me", {}), { user: null, role: "viewer" });
+  assert.deepEqual(await h.call(session, "identity/me", {}), { user: null, role: "viewer", readOnly: true });
   assert.deepEqual((await h.call(session, "storage/list", { collection: "notes" })).records, [record]);
   assert.deepEqual((await h.call(session, "storage/get", { collection: "notes", id: record.id })).record, record);
   await fails(h.call(session, "storage/create", { collection: "notes", data: {} }), "not_signed_in");
@@ -113,9 +113,50 @@ test("a signed-in stranger is a viewer of a public artifact", ["PER-6"], async (
   await s.owner.call("sharing/setPublic", { artifact: s.artifact, public: true });
   const opened = await s.stranger.open(s.artifact);
   assert.equal((await opened.call("identity/me", {})).role, "viewer");
-  const record = await opened.create({ text: "hello" });
-  await opened.update(record, { text: "edited" });
   assert.equal((await s.asContributor.call("identity/me", {})).role, "contributor", "members keep their own role");
+});
+
+test("the owner decides whether strangers can change a public artifact", ["PER-9", "PER-10", "IDN-8", "SES-3"], async (h) => {
+  const s = await setup(h, notes({ ...OWN, create: ["viewer"], delete: ["author"] }));
+  const setPublic = (more: object) => s.owner.call("sharing/setPublic", { artifact: s.artifact, public: true, ...more });
+  const readOnly = async (opened: typeof s.asViewer) => (await opened.call("identity/me", {})).readOnly;
+  const create = { action: "create", collection: "notes", data: {} } as const;
+
+  await setPublic({});
+  assert.equal((await s.owner.call("sharing/get", { artifact: s.artifact })).publicWrite, false);
+  const opened = await s.stranger.open(s.artifact);
+  assert.equal(await readOnly(opened), true);
+  await fails(opened.create({ text: "hello" }), "forbidden");
+  await fails(opened.call("storage/batch", { changes: [create] }), "forbidden");
+
+  // People with a role of their own do not depend on it.
+  for (const invited of [s.asViewer, s.asContributor, s.asOwner]) {
+    assert.equal(await readOnly(invited), false);
+    await invited.create({ text: "invited" });
+  }
+
+  await setPublic({ publicWrite: true });
+  assert.equal((await s.owner.call("sharing/get", { artifact: s.artifact })).publicWrite, true);
+  assert.equal(await readOnly(opened), false);
+  const record = await opened.update(await opened.create({ text: "hello" }), { text: "edited" });
+  const other = (await opened.list()).find((r) => r.author === s.viewer.id)!;
+  await fails(opened.update(other, { text: "mine now" }), "forbidden");
+  await fails(opened.delete(other), "forbidden");
+
+  // Turned off again, also for what the stranger wrote and in a session that is open.
+  await setPublic({});
+  assert.equal(await readOnly(opened), true);
+  await fails(opened.update(record, { text: "again" }), "forbidden");
+  await fails(opened.delete(record), "forbidden");
+  await fails(opened.call("storage/batch", { changes: [{ action: "delete", collection: "notes", id: record.id, version: record.version }] }), "forbidden");
+  assert.deepEqual(await opened.get(record.id), record);
+
+  // Making an artifact private and public again does not bring it back.
+  await setPublic({ publicWrite: true });
+  await s.owner.call("sharing/setPublic", { artifact: s.artifact, public: false });
+  await setPublic({});
+  await fails(opened.create({ text: "hello" }), "forbidden");
+  await fails(s.owner.call("sharing/setPublic", { artifact: s.artifact, public: false, publicWrite: true }), "invalid_params");
 });
 
 test("the owner's role cannot be changed", ["PER-7"], async (h) => {

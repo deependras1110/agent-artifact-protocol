@@ -1,7 +1,5 @@
 # 7. What people without accounts can do, and what artifacts learn
 
-Status: Approved by Deependra on December 24, 2026.
-
 ## Question
 
 Can people without an account use an artifact, and what does it learn about signed-in people?
@@ -18,5 +16,5 @@ Anonymous people can read public artifacts and nothing else. Artifacts get a use
 
 ## Consequences
 
-- A signed-in stranger on a public artifact has the viewer role. They can create records only where the description lets viewers do so, such as in a public poll.
+- A signed-in stranger on a public artifact has the viewer role. The owner decides whether they can also do what the description lets viewers do ([decision 27](0027-strangers-in-public-artifacts.md)).
 - If a provider sends no name, the runtime must not show the email address in its place.

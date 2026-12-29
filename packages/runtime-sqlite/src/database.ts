@@ -14,6 +14,8 @@ export interface Artifact {
   owner: string;
   revision: number;
   public: boolean;
+  /** Whether signed-in people without a role of their own may do what the description allows viewers to do. */
+  publicWrite: boolean;
   description: Description;
 }
 
@@ -61,7 +63,7 @@ export class Database {
       ) STRICT;
       CREATE TABLE IF NOT EXISTS artifacts (
         id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES people, revision INTEGER NOT NULL, public INTEGER NOT NULL,
-        description TEXT NOT NULL, files TEXT NOT NULL
+        description TEXT NOT NULL, files TEXT NOT NULL, publicWrite INTEGER NOT NULL DEFAULT 0
       ) STRICT;
       CREATE TABLE IF NOT EXISTS members (
         artifact TEXT NOT NULL REFERENCES artifacts, person TEXT NOT NULL REFERENCES people, role TEXT, PRIMARY KEY (artifact, person)
@@ -83,6 +85,10 @@ export class Database {
       ) STRICT;
       CREATE INDEX IF NOT EXISTS byTime ON records (artifact, collection, createdAt, id);
     `);
+    // A database made before this column existed. Its public artifacts become read-only for strangers.
+    this.transaction(() => {
+      if (!this.#all("PRAGMA table_info(artifacts)").some(({ name }) => name === "publicWrite")) this.#db.exec("ALTER TABLE artifacts ADD COLUMN publicWrite INTEGER NOT NULL DEFAULT 0");
+    });
   }
 
   close() {
@@ -130,8 +136,8 @@ export class Database {
   // ---- Artifacts and sharing ----
 
   artifact(id: string): Artifact | undefined {
-    const row = this.#get("SELECT id, owner, revision, public, description FROM artifacts WHERE id = ?", id);
-    return row && { ...row, public: row.public === 1, description: JSON.parse(row.description) };
+    const row = this.#get("SELECT id, owner, revision, public, publicWrite, description FROM artifacts WHERE id = ?", id);
+    return row && { ...row, public: row.public === 1, publicWrite: row.publicWrite === 1, description: JSON.parse(row.description) };
   }
   artifactsOf(person: string): Artifact[] {
     const ids = this.#all("SELECT id FROM artifacts WHERE owner = ? UNION SELECT artifact FROM members WHERE person = ? AND role IS NOT NULL", person, person);
@@ -141,7 +147,7 @@ export class Database {
     return JSON.parse(this.#get("SELECT files FROM artifacts WHERE id = ?", id).files);
   }
   addArtifact(id: string, owner: string, description: Description, files: ArtifactFile[]) {
-    this.#run("INSERT INTO artifacts VALUES (?, ?, 1, 0, ?, ?)", id, owner, JSON.stringify(description), JSON.stringify(files));
+    this.#run("INSERT INTO artifacts VALUES (?, ?, 1, 0, ?, ?, 0)", id, owner, JSON.stringify(description), JSON.stringify(files));
   }
   updateArtifact(id: string, revision: number, description: Description, files: ArtifactFile[]) {
     this.#run("UPDATE artifacts SET revision = ?, description = ?, files = ? WHERE id = ?", revision, JSON.stringify(description), JSON.stringify(files), id);
@@ -164,8 +170,8 @@ export class Database {
     this.removeProposal(id);
     this.#run("DELETE FROM artifacts WHERE id = ?", id);
   }
-  setPublic(id: string, value: boolean) {
-    this.#run("UPDATE artifacts SET public = ? WHERE id = ?", value ? 1 : 0, id);
+  setPublic(id: string, value: boolean, write: boolean) {
+    this.#run("UPDATE artifacts SET public = ?, publicWrite = ? WHERE id = ?", value ? 1 : 0, write ? 1 : 0, id);
   }
 
   role(artifact: string, person: string): Member["role"] | undefined {

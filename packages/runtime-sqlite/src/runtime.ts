@@ -40,6 +40,8 @@ interface Visit {
   person: string | null;
   artifact: Artifact;
   role: Role;
+  /** The person cannot change anything, whatever the description allows. */
+  readOnly: boolean;
 }
 
 type Handlers<M> = { [K in keyof M]: M[K] extends { params: infer P; result: infer R } ? { check: (params: unknown) => void; run: (context: any, params: P) => R } : never };
@@ -246,7 +248,10 @@ export class Runtime {
   }
 
   #visit(session: Session): Visit {
-    return { session, person: session.person, ...this.#access(session.person, session.artifact!) };
+    const { person } = session;
+    const { artifact, role } = this.#access(person, session.artifact!);
+    const invited = role === "owner" || (person !== null && this.#db.role(artifact.id, person) !== undefined);
+    return { session, person, artifact, role, readOnly: person === null || (!invited && !artifact.publicWrite) };
   }
 
   #collection({ artifact }: { artifact: Artifact }, name: string): Collection {
@@ -263,7 +268,7 @@ export class Runtime {
     if (!record || !allows(access.read, visit.role, isAuthor)) throw notFound();
     if (action) {
       this.#signedIn(visit);
-      if (!allows(access[action], visit.role, isAuthor)) throw new AapError("forbidden", `You may not ${action} this record.`);
+      if (visit.readOnly || !allows(access[action], visit.role, isAuthor)) throw new AapError("forbidden", `You may not ${action} this record.`);
     }
     return record;
   }
@@ -283,7 +288,7 @@ export class Runtime {
 
     "identity/me": {
       check: (p) => check(p, {}),
-      run: ({ person, role }: Visit) => ({ user: person === null ? null : { id: person, name: this.#db.person(person)!.name }, role }),
+      run: ({ person, role, readOnly }: Visit) => ({ user: person === null ? null : { id: person, name: this.#db.person(person)!.name }, role, readOnly }),
     },
 
     "identity/users": {
@@ -312,7 +317,7 @@ export class Runtime {
       run: (visit: Visit, { collection: name, data, retryKey }) => {
         const collection = this.#collection(visit, name);
         const person = this.#signedIn(visit);
-        if (!allows(collection.access.create, visit.role, false)) throw new AapError("forbidden", "You may not create records in this collection.");
+        if (visit.readOnly || !allows(collection.access.create, visit.role, false)) throw new AapError("forbidden", "You may not create records in this collection.");
         if (retryKey !== undefined) {
           const record = this.#db.recordByRetryKey(visit.artifact.id, name, person, retryKey);
           if (record) return { record };
@@ -546,7 +551,7 @@ export class Runtime {
       check: (p) => check(p, { artifact: id }),
       run: (person: string, params) => {
         const artifact = this.#owned(person, params.artifact);
-        return { owner: artifact.owner, public: artifact.public, members: this.#db.members(artifact.id) };
+        return { owner: artifact.owner, public: artifact.public, publicWrite: artifact.publicWrite, members: this.#db.members(artifact.id) };
       },
     },
 
@@ -572,9 +577,12 @@ export class Runtime {
     },
 
     "sharing/setPublic": {
-      check: (p) => check(p, { artifact: id, public: boolean }),
+      check: (p) => check(p, { artifact: id, public: boolean }, { publicWrite: boolean }),
       run: (person: string, params) => {
-        this.#db.setPublic(this.#owned(person, params.artifact).id, params.public);
+        const artifact = this.#owned(person, params.artifact);
+        const write = params.publicWrite ?? false;
+        if (write && !params.public) throw new AapError("invalid_params", "Only a public artifact can let everyone who signs in take part.");
+        this.#db.setPublic(artifact.id, params.public, write);
         return {};
       },
     },
@@ -614,7 +622,7 @@ export class Runtime {
         return {
           ...this.#export("all", artifact, rows),
           revision: artifact.revision, description: artifact.description, files: this.#db.files(artifact.id),
-          sharing: { owner: artifact.owner, public: artifact.public, members }, people,
+          sharing: { owner: artifact.owner, public: artifact.public, publicWrite: artifact.publicWrite, members }, people,
         };
       },
     },

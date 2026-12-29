@@ -64,6 +64,7 @@ ${o.role !== "owner" ? "" : `<p id="waiting" role="status" hidden>A change to th
 <form id="grant"><label>The other person's user ID <input name="user" required></label>
 <label>Role <select name="role"><option value="viewer">Viewer</option><option value="contributor">Contributor</option></select></label> <button>Share</button></form>
 <p><label><input type="checkbox" id="public"> Public: anyone with the link can read this without signing in</label></p>
+<p><label><input type="checkbox" id="public-write" aria-describedby="public-write-about"> Everyone who signs in can also take part</label><br><small id="public-write-about"></small></p>
 <h2>Manage</h2>
 <p><label>Update the code from a folder <input type="file" id="folder" webkitdirectory></label></p>
 <p><button id="export-all">Export everything</button> <button id="delete" class="danger">Delete</button></p>

@@ -102,7 +102,11 @@ export type BatchChange =
 
 export interface ArtifactMethods {
   "runtime/info": { params: {}; result: { aap: string; features: string[] } };
-  "identity/me": { params: {}; result: { user: User | null; role: Role } };
+  "identity/me": {
+    params: {};
+    /** `readOnly` is true if the person cannot create, update or delete anything here, whatever the description allows. */
+    result: { user: User | null; role: Role; readOnly: boolean };
+  };
   "identity/users": { params: { ids: string[] }; result: { users: User[] } };
   "storage/get": { params: { collection: string; id: string }; result: { record: StoredRecord } };
   "storage/list": { params: ListParams; result: { records: StoredRecord[]; nextCursor?: string } };
@@ -141,6 +145,8 @@ export interface LoosenedAccess {
 export interface Sharing {
   owner: string;
   public: boolean;
+  /** Whether signed-in people without a role of their own may do what the description allows viewers to do. */
+  publicWrite: boolean;
   members: { user: string; role: "viewer" | "contributor" }[];
 }
 
@@ -170,7 +176,7 @@ export interface OwnerMethods {
     result: {};
   };
   "sharing/revoke": { params: { artifact: string; user: string }; result: {} };
-  "sharing/setPublic": { params: { artifact: string; public: boolean }; result: {} };
+  "sharing/setPublic": { params: { artifact: string; public: boolean; publicWrite?: boolean }; result: {} };
   "records/delete": {
     params: { artifact: string; collection: string; id: string; version: number };
     result: {};
